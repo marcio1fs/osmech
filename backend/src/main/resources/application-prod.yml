@@ -26,6 +26,10 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION:86400000}
+  frontend:
+    # URL pública do app Flutter em produção (inclui o prefixo /app do nginx).
+    # Ex.: https://www.osmech.com.br/app — usado nos links de e-mail.
+    url: ${APP_FRONTEND_URL:https://www.osmech.com.br/app}
 
 cors:
   allowed-origins: ${CORS_ORIGINS}

@@ -23,7 +23,9 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:osmech-dev-secret-key-change-before-production}
+    # Dev-only: default local. NUNCA usar este valor em produção —
+    # em prod, JWT_SECRET é obrigatório (sem default) via application-prod.yml.
+    secret: ${JWT_SECRET:dev-only-insecure-secret-please-set-JWT_SECRET-in-prod-0123456789abcdef}
     expiration-ms: ${JWT_EXPIRATION:86400000}
   upload:
     logo-dir: ${UPLOAD_LOGO_DIR:uploads/logos}
