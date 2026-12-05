@@ -1,12 +1,14 @@
 -- ============================================================
 -- V10 - Seed admin/owner user 'marciofs426@gmail.com'
+-- SECURITY: a senha era um hash real versionado; removida. A senha real é
+-- definida pelo AdminInitializer via ADMIN_EMAIL + ADMIN_INITIAL_PASSWORD.
 -- ============================================================
 
 INSERT INTO usuarios (nome, email, senha, role, plano, ativo, telefone, nome_oficina)
 VALUES (
     'Marcio Administrador', 
     'marciofs426@gmail.com', 
-    '$2b$12$j2enNOrCVwZuTL7SjkRyHObX5YU9nNv7sDR5qUttiEArgtvNKjkzK', 
+    'PLACEHOLDER_HASH_A_SER_SOBRESCRITO_POR_ADMIN_INITIALIZER', 
     'ADMIN', 
     'PREMIUM', 
     true, 
