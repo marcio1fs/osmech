@@ -1,23 +1,19 @@
 package com.osmech.notification.service;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
-
 /**
- * Configuração para dev/local sem SMTP real.
- * Cria um JavaMailSender noop quando e-mail está desabilitado ou não há host SMTP.
+ * Configuração histórica para dev/local sem SMTP.
+ *
+ * Removida a criação do bean {@code JavaMailSender} noop ({@code new JavaMailSenderImpl()}):
+ * um sender sem host pode lançar {@code MessagingException} no startup e quebra o
+ * ApplicationContext. O {@link EmailService} já declara o sender como opcional
+ * ({@code @Autowired(required = false)}) e ignora o envio quando ausente/desabilitado,
+ * portanto nenhum bean noop é necessário.
+ *
+ * Quando {@code notification.email.enabled=true} e {@code spring.mail.*} estão
+ * configurados, o Spring Boot cria o {@code JavaMailSender} real automaticamente.
+ *
+ * TODO fechado: ver TODO.md (erro de startup JavaMailSender / MessagingException).
  */
-@Configuration
-@ConditionalOnProperty(name = "notification.email.enabled", havingValue = "false", matchIfMissing = true)
 public class DevNoopMailConfiguration {
-
-    @Bean
-    @ConditionalOnMissingBean(JavaMailSender.class)
-    public JavaMailSender noopMailSender() {
-        return new JavaMailSenderImpl();
-    }
+    // Intencionalmente sem @Configuration/@Bean — ver javadoc acima.
 }

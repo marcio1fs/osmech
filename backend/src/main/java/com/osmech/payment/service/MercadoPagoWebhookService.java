@@ -2,6 +2,7 @@ package com.osmech.payment.service;
 
 import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.resources.payment.Payment;
+import com.osmech.audit.AuditService;
 import com.osmech.payment.entity.Assinatura;
 import com.osmech.payment.entity.MercadoPagoWebhookEvent;
 import com.osmech.payment.entity.Pagamento;
@@ -39,6 +40,7 @@ public class MercadoPagoWebhookService {
     private final AssinaturaRepository assinaturaRepository;
     private final MercadoPagoWebhookEventRepository webhookEventRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AuditService auditService;
 
     @Value("${mercadopago.webhook-secret:}")
     private String webhookSecret;
@@ -127,6 +129,14 @@ public class MercadoPagoWebhookService {
             pagamento.setPagoEm(LocalDateTime.now());
         }
         pagamentoRepository.save(pagamento);
+        String emailAuditoria = pagamento.getUsuarioId() != null
+                ? usuarioRepository.findById(pagamento.getUsuarioId()).map(u -> u.getEmail()).orElse(null)
+                : null;
+        if (StatusPagamento.PAGO.equals(novoStatus)) {
+            auditService.registrarPagamentoConfirmado(pagamento.getId(), emailAuditoria, String.valueOf(pagamento.getValor()));
+        } else if (StatusPagamento.FALHOU.equals(novoStatus) || StatusPagamento.CANCELADO.equals(novoStatus)) {
+            auditService.registrarPagamentoFalhou(pagamento.getId(), emailAuditoria, novoStatus.name());
+        }
 
         if ("ASSINATURA".equals(pagamento.getTipo()) && pagamento.getReferenciaId() != null) {
             atualizarAssinatura(pagamento);
@@ -175,9 +185,12 @@ public class MercadoPagoWebhookService {
             assinaturaRepository.save(assinatura);
 
             usuarioRepository.findById(assinatura.getUsuarioId()).ifPresent(usuario -> {
+                String planoAnterior = usuario.getPlano();
                 usuario.setPlano(assinatura.getPlanoCodigo());
                 usuario.setAtivo(true);
                 usuarioRepository.save(usuario);
+                auditService.registrarAssinaturaAtivada(assinatura.getId(), usuario.getEmail(), pagamento.getId());
+                auditService.registrarPlanoAlterado(usuario.getEmail(), planoAnterior, assinatura.getPlanoCodigo());
             });
             return;
         }

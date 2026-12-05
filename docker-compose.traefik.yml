@@ -15,8 +15,10 @@ services:
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: "seu-email@osmech.com.br"
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_STORAGE: "/acme.json"
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_HTTPCHALLENGE_ENTRYPOINT: "web"
-      # ── Dashboard ──
-      TRAEFIK_API_DASHBOARD: "true"
+      # ── Dashboard (DESABILITADO em produção — sem auth, expõe topologia) ──
+      # Para habilitar temporariamente em rede interna, use TRAEFIK_API_DASHBOARD=true
+      # + middleware BasicAuth. Nunca exponha o dashboard publicamente.
+      TRAEFIK_API_DASHBOARD: "false"
       TRAEFIK_API_DEBUG: "false"
       # ── Entry Points ──
       TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":80"

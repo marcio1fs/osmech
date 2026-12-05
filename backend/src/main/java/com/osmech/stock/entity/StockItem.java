@@ -24,6 +24,11 @@ public class StockItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private Long version = 0L;
+
     /** ID do usuário (oficina) dono deste item */
     @Column(name = "usuario_id", nullable = false)
     private Long usuarioId;

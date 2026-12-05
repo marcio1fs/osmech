@@ -102,16 +102,18 @@ public class GlobalExceptionHandler {
     /**
      * Trata RuntimeException genérica (ex: bug inesperado) — 500.
      * Este é um "catch-all" para erros de programação não previstos.
+     * Em produção, NÃO expõe detail/type (info disclosure). Apenas em dev.
      */
     @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, String>> handleRuntime(RuntimeException ex) {
+    public ResponseEntity<Map<String, Object>> handleRuntime(RuntimeException ex) {
         log.error("Erro de execução não esperado: ", ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of(
-                    "error", "Ocorreu um erro inesperado no servidor.",
-                    "detail", ex.getMessage(),
-                    "type", ex.getClass().getSimpleName()
-                ));
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", "Ocorreu um erro inesperado no servidor.");
+        if (activeProfile != null && activeProfile.contains("dev")) {
+            body.put("detail", ex.getMessage());
+            body.put("type", ex.getClass().getSimpleName());
+        }
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 
     /**

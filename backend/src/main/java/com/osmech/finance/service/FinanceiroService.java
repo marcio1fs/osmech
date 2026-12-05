@@ -1,5 +1,6 @@
 package com.osmech.finance.service;
 
+import com.osmech.audit.AuditService;
 import com.osmech.config.ResourceNotFoundException;
 import com.osmech.finance.dto.*;
 import com.osmech.finance.entity.CategoriaFinanceira;
@@ -11,6 +12,8 @@ import com.osmech.finance.repository.TransacaoFinanceiraRepository;
 import com.osmech.user.entity.Usuario;
 import com.osmech.user.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,7 @@ public class FinanceiroService {
     private final CategoriaFinanceiraRepository categoriaRepository;
     private final FluxoCaixaRepository fluxoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AuditService auditService;
 
     // ==========================================
     // TRANSAÇÕES
@@ -67,6 +71,7 @@ public class FinanceiroService {
                 .build();
 
         tx = transacaoRepository.save(tx);
+        auditService.registrarTransacaoCriada(tx.getId(), emailUsuario, tx.getTipo(), String.valueOf(tx.getValor()));
 
         // Atualizar fluxo de caixa do dia
         atualizarFluxoCaixa(usuario.getId(), tx.getDataMovimentacao().toLocalDate());
@@ -135,12 +140,13 @@ public class FinanceiroService {
                 .build();
 
         estorno = transacaoRepository.save(estorno);
+        auditService.registrarTransacaoEstornada(transacaoId, emailUsuario);
         atualizarFluxoCaixa(usuario.getId(), estorno.getDataMovimentacao().toLocalDate());
         return toResponse(estorno);
     }
 
     /**
-     * Lista transações do usuário, opcionalmente filtradas por período e tipo.
+     * Lista transações do usuário, opcionalmente filtradas por período e tipo (legado).
      */
     @Transactional(readOnly = true)
     public List<TransacaoResponse> listarTransacoes(String emailUsuario,
@@ -164,6 +170,42 @@ public class FinanceiroService {
         }
 
         return lista.stream().map(this::toResponse).toList();
+    }
+
+    /**
+     * Lista transações do usuário com paginação e filtros.
+     */
+    @Transactional(readOnly = true)
+    public Page<TransacaoResponse> listarTransacoes(String emailUsuario,
+                                                     LocalDate dataInicio,
+                                                     LocalDate dataFim,
+                                                     String tipo,
+                                                     Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+        boolean temTipo = tipo != null && !tipo.isBlank();
+        boolean temPeriodo = dataInicio != null && dataFim != null;
+
+        Page<TransacaoFinanceira> pagina;
+        if (temPeriodo && temTipo) {
+            // Filtra período no banco e tipo em memória sobre a página (período já limita o volume)
+            Page<TransacaoFinanceira> paginaPeriodo =
+                    transacaoRepository.findByUsuarioIdAndDataMovimentacaoBetweenOrderByDataMovimentacaoDesc(
+                            usuario.getId(), dataInicio.atStartOfDay(), dataFim.atTime(LocalTime.MAX), pageable);
+            List<TransacaoResponse> conteudo = paginaPeriodo.getContent().stream()
+                    .filter(t -> tipo.equals(t.getTipo()))
+                    .map(this::toResponse)
+                    .toList();
+            return new org.springframework.data.domain.PageImpl<>(conteudo, pageable, paginaPeriodo.getTotalElements());
+        } else if (temPeriodo) {
+            pagina = transacaoRepository.findByUsuarioIdAndDataMovimentacaoBetweenOrderByDataMovimentacaoDesc(
+                    usuario.getId(), dataInicio.atStartOfDay(), dataFim.atTime(LocalTime.MAX), pageable);
+        } else if (temTipo) {
+            pagina = transacaoRepository.findByUsuarioIdAndTipoOrderByDataMovimentacaoDesc(
+                    usuario.getId(), tipo, pageable);
+        } else {
+            pagina = transacaoRepository.findByUsuarioIdOrderByDataMovimentacaoDesc(usuario.getId(), pageable);
+        }
+        return pagina.map(this::toResponse);
     }
 
     // ==========================================

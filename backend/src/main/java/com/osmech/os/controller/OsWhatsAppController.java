@@ -1,6 +1,8 @@
 package com.osmech.os.controller;
 
 import com.osmech.notification.service.WhatsAppService;
+import com.osmech.plan.repository.PlanoRepository;
+import org.springframework.security.access.AccessDeniedException;
 import com.osmech.os.entity.ItemOS;
 import com.osmech.os.entity.OrdemServico;
 import com.osmech.os.entity.ServicoOS;
@@ -39,6 +41,9 @@ public class OsWhatsAppController {
     @Autowired
     private WhatsAppService whatsAppService;
 
+    @Autowired
+    private PlanoRepository planoRepository;
+
     /**
      * POST /api/os/{id}/enviar-recibo-whatsapp
      * Envia o recibo da OS via WhatsApp sem modificar o status.
@@ -57,9 +62,23 @@ public class OsWhatsAppController {
                 .orElseThrow(() -> new IllegalArgumentException("Ordem de Servico nao encontrada"));
 
         if (!os.getUsuarioId().equals(usuario.getId())) {
-            throw new IllegalArgumentException("Acesso negado a esta Ordem de Servico");
+            throw new AccessDeniedException("Acesso negado a esta Ordem de Servico");
         }
 
+        // Verifica consentimento do cliente para WhatsApp
+        if (!Boolean.TRUE.equals(os.getWhatsappConsentimento())) {
+            return ResponseEntity.badRequest().body(
+                    java.util.Map.of("error", "Cliente não autorizou recebimento de mensagens WhatsApp"));
+        }
+
+        // Verifica se o plano do usuário permite WhatsApp
+        boolean whatsappPermitido = planoRepository.findByCodigo(usuario.getPlano())
+                .map(plano -> Boolean.TRUE.equals(plano.getWhatsappHabilitado()))
+                .orElse(false);
+        if (!whatsappPermitido) {
+            return ResponseEntity.status(403).body(
+                    java.util.Map.of("error", "WhatsApp não disponível no seu plano. Faça upgrade para PRO+ ou PREMIUM."));
+        }
 
         String telefoneWhatsapp = request.getTelefoneWhatsapp();
         if (telefoneWhatsapp == null || telefoneWhatsapp.isBlank()) {
@@ -97,7 +116,7 @@ public class OsWhatsAppController {
                 .orElseThrow(() -> new IllegalArgumentException("Ordem de Servico nao encontrada"));
 
         if (!os.getUsuarioId().equals(usuario.getId())) {
-            throw new IllegalArgumentException("Acesso negado a esta Ordem de Servico");
+            throw new AccessDeniedException("Acesso negado a esta Ordem de Servico");
         }
 
         List<ServicoOS> servicos = servicoOSRepository.findByOrdemServicoId(os.getId());

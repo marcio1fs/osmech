@@ -1,6 +1,7 @@
 package com.osmech.payment.service;
 
 import com.mercadopago.resources.preference.Preference;
+import com.osmech.audit.AuditService;
 import com.osmech.config.ResourceNotFoundException;
 import com.osmech.payment.dto.AssinaturaResponse;
 import com.osmech.payment.entity.Assinatura;
@@ -41,6 +42,7 @@ public class AssinaturaService {
     private final AssinaturaRepository assinaturaRepository;
     private final PagamentoRepository pagamentoRepository;
     private final MercadoPagoService mercadoPagoService;
+    private final AuditService auditService;
 
     @Transactional
     public AssinaturaResponse iniciarAssinatura(String email, String planoCodigo) {
@@ -126,6 +128,7 @@ public class AssinaturaService {
 
         pagamento.setTransacaoExternaId(preference.getId());
         pagamentoRepository.save(pagamento);
+        auditService.registrarAssinaturaCriada(assinatura.getId(), email, planoCodigoNormalizado);
 
         String checkoutUrl = mercadoPagoService.resolverCheckoutUrl(preference);
         return toResponse(assinatura, checkoutUrl, preference.getId());
@@ -158,9 +161,12 @@ public class AssinaturaService {
         assinatura = assinaturaRepository.save(assinatura);
 
         // Cancelar assinatura nao deve bloquear login da conta.
+        String planoAnterior = usuario.getPlano();
         usuario.setPlano("FREE");
         usuario.setAtivo(true);
         usuarioRepository.save(usuario);
+        auditService.registrarAssinaturaCancelada(assinatura.getId(), email);
+        auditService.registrarPlanoAlterado(email, planoAnterior, "FREE");
 
         return toResponse(assinatura);
     }

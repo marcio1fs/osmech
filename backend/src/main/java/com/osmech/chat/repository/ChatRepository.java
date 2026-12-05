@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
@@ -20,4 +21,6 @@ public interface ChatRepository extends JpaRepository<ChatMessage, Long> {
     List<ChatMessage> findRecentMessages(Long usuarioId, String sessionId, Pageable pageable);
 
     void deleteByUsuarioIdAndSessionId(Long usuarioId, String sessionId);
+
+    long countByUsuarioIdAndRoleAndCriadoEmAfter(Long usuarioId, String role, LocalDateTime criadoEmAfter);
 }

@@ -1,6 +1,7 @@
 package com.osmech.finance.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 public class TransacaoRequest {
 
     @NotBlank(message = "Tipo é obrigatório (ENTRADA ou SAIDA)")
+    @Pattern(regexp = "ENTRADA|SAIDA", message = "Tipo deve ser ENTRADA ou SAIDA")
     private String tipo;
 
     private Long categoriaId;

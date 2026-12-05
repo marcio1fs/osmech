@@ -29,7 +29,9 @@ certificatesResolvers:
       # caServer: https://acme-staging-v02.api.letsencrypt.org/directory
 
 api:
-  dashboard: true
+  # Dashboard desabilitado em produção (sem autenticação expõe topologia).
+  # Habilite apenas em rede interna com BasicAuth.
+  dashboard: false
   debug: false
 
 providers:

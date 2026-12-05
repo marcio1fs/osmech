@@ -82,3 +82,11 @@ export
 
 # === SSL certs (nunca versionar) ===
 nginx/ssl/
+
+# === Lixo de IDE/SO e logs versionados por engano (nunca versionar) ===
+Microsoft/
+backend/Microsoft/
+backend/backend-start.out
+backend/backend-start.err
+*.tmp
+acme.json

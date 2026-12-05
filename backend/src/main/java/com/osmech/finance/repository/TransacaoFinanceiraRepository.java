@@ -1,6 +1,8 @@
 package com.osmech.finance.repository;
 
 import com.osmech.finance.entity.TransacaoFinanceira;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +21,12 @@ public interface TransacaoFinanceiraRepository extends JpaRepository<TransacaoFi
 
     /** Todas as transações da oficina, ordenadas por data desc */
     List<TransacaoFinanceira> findByUsuarioIdOrderByDataMovimentacaoDesc(Long usuarioId);
+
+    Page<TransacaoFinanceira> findByUsuarioIdOrderByDataMovimentacaoDesc(Long usuarioId, Pageable pageable);
+
+    Page<TransacaoFinanceira> findByUsuarioIdAndTipoOrderByDataMovimentacaoDesc(Long usuarioId, String tipo, Pageable pageable);
+
+    Page<TransacaoFinanceira> findByUsuarioIdAndDataMovimentacaoBetweenOrderByDataMovimentacaoDesc(Long usuarioId, LocalDateTime inicio, LocalDateTime fim, Pageable pageable);
 
     /** Transações por tipo (ENTRADA ou SAIDA) */
     List<TransacaoFinanceira> findByUsuarioIdAndTipoOrderByDataMovimentacaoDesc(Long usuarioId, String tipo);

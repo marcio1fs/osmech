@@ -8,6 +8,9 @@ import com.osmech.os.dto.StatusUpdateRequest;
 import com.osmech.os.service.OrdemServicoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -33,10 +36,12 @@ public class OrdemServicoController {
         return ResponseEntity.ok(osService.criar(auth.getName(), request));
     }
 
-    /** GET /api/os - Listar todas as OS do usuário */
+    /** GET /api/os - Listar OS do usuário (paginado: ?page=0&size=20&sort=criadoEm,desc) */
     @GetMapping
-    public ResponseEntity<List<OrdemServicoResponse>> listar(Authentication auth) {
-        return ResponseEntity.ok(osService.listarPorUsuario(auth.getName()));
+    public ResponseEntity<Page<OrdemServicoResponse>> listar(
+            Authentication auth,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(osService.listarPorUsuario(auth.getName(), pageable));
     }
 
     /** GET /api/os/{id} - Buscar OS por ID */

@@ -7,6 +7,18 @@ class StockService {
 
   StockService({required String token}) : _api = ApiClient(token: token);
 
+  /// Extrai a lista de um payload que pode ser List (legado) ou Page (content).
+  static List<Map<String, dynamic>> _parseList(dynamic decoded) {
+    if (decoded is List) {
+      return decoded.cast<Map<String, dynamic>>();
+    }
+    if (decoded is Map && decoded['content'] is List) {
+      return (decoded['content'] as List).cast<Map<String, dynamic>>();
+    }
+    return [];
+  }
+
+
   // ==========================================
   // ITENS DE ESTOQUE
   // ==========================================
@@ -19,19 +31,23 @@ class StockService {
     throw Exception(body['error'] ?? 'Erro ao criar item');
   }
 
-  /// Listar itens (com filtros opcionais)
+  /// Listar itens (com filtros opcionais e paginação)
   Future<List<Map<String, dynamic>>> listarItens({
     String? categoria,
     String? busca,
+    int? page,
+    int? size,
   }) async {
     final params = <String, String>{};
     if (categoria != null) params['categoria'] = categoria;
     if (busca != null && busca.isNotEmpty) params['busca'] = busca;
+    if (page != null) params['page'] = page.toString();
+    if (size != null) params['size'] = size.toString();
 
     final response = await _api.get('/api/stock',
         queryParams: params.isNotEmpty ? params : null);
     if (response.statusCode == 200) {
-      return List<Map<String, dynamic>>.from(jsonDecode(response.body));
+      return _parseList(jsonDecode(response.body));
     }
     final body = jsonDecode(response.body);
     throw Exception(body['error'] ?? 'Erro ao listar itens');
@@ -76,11 +92,15 @@ class StockService {
     throw Exception(body['error'] ?? 'Erro ao registrar movimentação');
   }
 
-  /// Listar todas as movimentações
-  Future<List<Map<String, dynamic>>> listarMovimentacoes() async {
-    final response = await _api.get('/api/stock/movements');
+  /// Listar todas as movimentações (paginado no backend)
+  Future<List<Map<String, dynamic>>> listarMovimentacoes({int? page, int? size}) async {
+    final params = <String, String>{};
+    if (page != null) params['page'] = page.toString();
+    if (size != null) params['size'] = size.toString();
+    final response = await _api.get('/api/stock/movements',
+        queryParams: params.isNotEmpty ? params : null);
     if (response.statusCode == 200) {
-      return List<Map<String, dynamic>>.from(jsonDecode(response.body));
+      return _parseList(jsonDecode(response.body));
     }
     final body = jsonDecode(response.body);
     throw Exception(body['error'] ?? 'Erro ao listar movimentações');

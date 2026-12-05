@@ -6,7 +6,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/oficina_db?sslmode=disable}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:3782}
+    password: ${DB_PASSWORD:}  # Sem default hardcoded — defina DB_PASSWORD no .env
 
   jpa:
     hibernate:

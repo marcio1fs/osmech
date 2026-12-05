@@ -1,6 +1,7 @@
 package com.osmech.payment.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -19,7 +20,7 @@ public class PagamentoRequest {
 
     /** Tipo: ASSINATURA ou OS */
     @NotBlank(message = "Tipo de pagamento e obrigatorio")
-    @Size(max = 20, message = "Tipo deve ter no maximo 20 caracteres")
+    @Pattern(regexp = "ASSINATURA|OS", message = "Tipo deve ser ASSINATURA ou OS")
     private String tipo;
 
     /** ID de referencia (assinatura_id ou os_id) */
@@ -31,7 +32,8 @@ public class PagamentoRequest {
 
     /** Metodo: PIX, CARTAO_CREDITO, CARTAO_DEBITO, DINHEIRO, BOLETO, TRANSFERENCIA */
     @NotBlank(message = "Metodo de pagamento e obrigatorio")
-    @Size(max = 20, message = "Metodo deve ter no maximo 20 caracteres")
+    @Pattern(regexp = "PIX|CARTAO_CREDITO|CARTAO_DEBITO|DINHEIRO|BOLETO|TRANSFERENCIA|MERCADO_PAGO_CHECKOUT",
+            message = "Método de pagamento inválido")
     private String metodoPagamento;
 
     /** Valor do pagamento */
