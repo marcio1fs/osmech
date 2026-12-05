@@ -5,20 +5,20 @@ publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.12.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
-  http: ^1.2.0
-  shared_preferences: ^2.2.2
+  http: ^1.6.0
+  shared_preferences: ^2.5.6
   provider: ^6.1.1
   intl: ^0.20.2
   flutter_masked_text2: ^0.9.1
   google_fonts: ^6.1.0
-  url_launcher: ^6.3.1
-  pdf: ^3.12.0
+  url_launcher: ^6.3.3
+  pdf: ^3.13.1
   printing: ^5.14.3
   mask_text_input_formatter: ^2.9.0
 
