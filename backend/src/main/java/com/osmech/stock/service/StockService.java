@@ -11,6 +11,8 @@ import com.osmech.user.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -128,7 +130,7 @@ public class StockService {
         return StockItemResponse.fromEntity(item);
     }
 
-    /** Listar itens da oficina */
+    /** Listar itens da oficina (legado — prefira a versão paginada) */
     @Transactional(readOnly = true)
     public List<StockItemResponse> listarItens(String emailUsuario, String categoria, String busca) {
         Usuario usuario = getUsuario(emailUsuario);
@@ -144,6 +146,24 @@ public class StockService {
         }
 
         return itens.stream().map(StockItemResponse::fromEntity).toList();
+    }
+
+    /** Listar itens da oficina com paginação */
+    @Transactional(readOnly = true)
+    public Page<StockItemResponse> listarItens(String emailUsuario, String categoria, String busca, Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+
+        Page<StockItem> pagina;
+        if (busca != null && !busca.isBlank()) {
+            pagina = itemRepository.searchByNome(usuario.getId(), busca.trim(), pageable);
+        } else if (categoria != null && !categoria.isBlank()) {
+            pagina = itemRepository.findByUsuarioIdAndCategoriaAndAtivoTrueOrderByNomeAsc(
+                    usuario.getId(), categoria.toUpperCase(), pageable);
+        } else {
+            pagina = itemRepository.findByUsuarioIdAndAtivoTrueOrderByNomeAsc(usuario.getId(), pageable);
+        }
+
+        return pagina.map(StockItemResponse::fromEntity);
     }
 
     /** Buscar item por ID */
@@ -252,12 +272,20 @@ public class StockService {
                 .stream().map(StockMovementResponse::fromEntity).toList();
     }
 
-    /** Listar todas as movimentações da oficina */
+    /** Listar todas as movimentações da oficina (legado) */
     @Transactional(readOnly = true)
     public List<StockMovementResponse> listarTodasMovimentacoes(String emailUsuario) {
         Usuario usuario = getUsuario(emailUsuario);
         return movementRepository.findByUsuarioIdOrderByCriadoEmDesc(usuario.getId())
                 .stream().map(StockMovementResponse::fromEntity).toList();
+    }
+
+    /** Listar todas as movimentações da oficina com paginação */
+    @Transactional(readOnly = true)
+    public Page<StockMovementResponse> listarTodasMovimentacoes(String emailUsuario, Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+        return movementRepository.findByUsuarioIdOrderByCriadoEmDesc(usuario.getId(), pageable)
+                .map(StockMovementResponse::fromEntity);
     }
 
     // ==========================================

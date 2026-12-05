@@ -50,6 +50,10 @@ public class ChatService {
     @Value("${ai.provider:gemini}")
     private String provider;
 
+    /** Limite de mensagens IA por usuário por dia. 0 = sem limite. */
+    @Value("${ai.quota.mensagens-por-dia:30}")
+    private int quotaMensagensPorDia;
+
     @Value("${ai.openai.base-url:https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}")
     private String chatCompletionsUrl;
 
@@ -67,6 +71,17 @@ public class ChatService {
     @Transactional
     public ChatResponse enviarMensagem(ChatRequest request, Authentication auth) {
         Usuario user = getUsuario(auth);
+
+        // Quota de IA por usuário por dia (evita abuso e custos descontrolados)
+        if (quotaMensagensPorDia > 0) {
+            long hoje = chatRepository.countByUsuarioIdAndRoleAndCriadoEmAfter(
+                    user.getId(), "assistant", java.time.LocalDate.now().atStartOfDay());
+            if (hoje >= quotaMensagensPorDia) {
+                throw new IllegalStateException(
+                        "Limite diário de IA atingido (" + quotaMensagensPorDia + " mensagens/dia). " +
+                        "Faça upgrade do seu plano para aumentar o limite.");
+            }
+        }
 
         String sessionId = request.getSessionId();
         if (sessionId == null || sessionId.isBlank()) {

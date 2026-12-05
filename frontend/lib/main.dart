@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'services/auth_service.dart';
 import 'pages/login_page.dart';
+import 'pages/forgot_password_page.dart';
+import 'pages/reset_password_page.dart';
+import 'pages/verify_email_page.dart';
 import 'pages/checkout_return_page.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/upper_text.dart';
@@ -30,7 +33,27 @@ class OsmechApp extends StatelessWidget {
   String _resolveInitialRoute() {
     final base = Uri.base;
     final fragment = base.fragment.trim();
-    final path = base.path.trim();
+    // Em produção o app fica em /app/ (nginx) — remove o prefixo para comparar
+    var path = base.path.trim();
+    if (path.startsWith('/app/')) {
+      path = path.substring(4);
+      if (!path.startsWith('/')) path = '/$path';
+    } else if (path == '/app') {
+      path = '/';
+    }
+
+    // Rotas públicas de recuperação/verificação (deep links de e-mail)
+    const publicRoutes = [
+      '/reset-password',
+      '/verify-email',
+      '/forgot-password',
+    ];
+    if (publicRoutes.contains(fragment)) {
+      return fragment;
+    }
+    if (publicRoutes.contains(path)) {
+      return path;
+    }
 
     if (fragment == '/assinatura/sucesso' ||
         fragment == '/assinatura/pendente' ||
@@ -45,6 +68,22 @@ class OsmechApp extends StatelessWidget {
     }
 
     return '/';
+  }
+
+  String? _tokenFromUri() {
+    try {
+      final base = Uri.base;
+      // Token pode vir em ?token=... (path) ou #/...?token=... (fragment)
+      final fromQuery = base.queryParameters['token'];
+      if (fromQuery != null && fromQuery.isNotEmpty) return fromQuery;
+      final fragment = base.fragment;
+      if (fragment.contains('?')) {
+        final fragUri = Uri.parse(fragment);
+        final fromFrag = fragUri.queryParameters['token'];
+        if (fromFrag != null && fromFrag.isNotEmpty) return fromFrag;
+      }
+    } catch (_) {}
+    return null;
   }
 
   @override
@@ -87,6 +126,11 @@ class OsmechApp extends StatelessWidget {
       },
       routes: {
         '/': (context) => const _AuthGate(),
+        '/forgot-password': (context) => const ForgotPasswordPage(),
+        '/reset-password': (context) =>
+            ResetPasswordPage(token: _tokenFromUri()),
+        '/verify-email': (context) =>
+            VerifyEmailPage(token: _tokenFromUri()),
         '/assinatura/sucesso': (context) =>
             const CheckoutReturnPage(result: 'sucesso'),
         '/assinatura/pendente': (context) =>

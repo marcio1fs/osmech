@@ -11,6 +11,8 @@ import com.osmech.user.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,6 +77,15 @@ public class MecanicoService {
             log.error("Erro ao listar mecanicos: {}", e.getMessage(), e);
             throw e;
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MecanicoResponse> listar(String emailUsuario, boolean ativosOnly, Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+        Page<Mecanico> pagina = ativosOnly
+                ? mecanicoRepository.findByUsuarioIdAndAtivoTrueOrderByNomeAsc(usuario.getId(), pageable)
+                : mecanicoRepository.findByUsuarioIdOrderByNomeAsc(usuario.getId(), pageable);
+        return pagina.map(this::convertToResponse);
     }
 
     @Transactional(readOnly = true)

@@ -83,12 +83,39 @@ public class Usuario {
     @Builder.Default
     private Boolean ativo = true;
 
+    /** Indica se o e-mail foi verificado (V7) */
+    @Column(name = "email_verificado")
+    @Builder.Default
+    private Boolean emailVerificado = false;
+
+    /** Hash SHA-256 do token de verificação de e-mail (V7) */
+    @Column(name = "verification_token")
+    private String verificationToken;
+
+    /** Hash SHA-256 do token de recuperação de senha (V7) */
+    @Column(name = "reset_password_token")
+    private String resetPasswordToken;
+
+    /** Expiração do token de recuperação de senha (V7) */
+    @Column(name = "reset_password_token_expiry")
+    private LocalDateTime resetPasswordTokenExpiry;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime criadoEm = LocalDateTime.now();
 
     @Column(name = "atualizado_em")
     private LocalDateTime atualizadoEm;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.criadoEm == null) {
+            this.criadoEm = LocalDateTime.now();
+        }
+        if (this.emailVerificado == null) {
+            this.emailVerificado = false;
+        }
+    }
 
     @PreUpdate
     protected void onUpdate() {

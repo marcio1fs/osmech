@@ -2,6 +2,8 @@ package com.osmech.stock.repository;
 
 import com.osmech.stock.entity.StockItem;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -52,8 +54,16 @@ public interface StockItemRepository extends JpaRepository<StockItem, Long> {
     /** Busca por categoria */
     List<StockItem> findByUsuarioIdAndCategoriaAndAtivoTrueOrderByNomeAsc(Long usuarioId, String categoria);
 
+    Page<StockItem> findByUsuarioIdAndAtivoTrueOrderByNomeAsc(Long usuarioId, Pageable pageable);
+
+    Page<StockItem> findByUsuarioIdAndCategoriaAndAtivoTrueOrderByNomeAsc(Long usuarioId, String categoria, Pageable pageable);
+
     /** Busca por nome (like) */
     @Query("SELECT s FROM StockItem s WHERE s.usuarioId = :uid AND s.ativo = true " +
            "AND LOWER(s.nome) LIKE LOWER(CONCAT('%', :termo, '%')) ORDER BY s.nome ASC")
     List<StockItem> searchByNome(@Param("uid") Long usuarioId, @Param("termo") String termo);
+
+    @Query("SELECT s FROM StockItem s WHERE s.usuarioId = :uid AND s.ativo = true " +
+           "AND LOWER(s.nome) LIKE LOWER(CONCAT('%', :termo, '%')) ORDER BY s.nome ASC")
+    Page<StockItem> searchByNome(@Param("uid") Long usuarioId, @Param("termo") String termo, Pageable pageable);
 }

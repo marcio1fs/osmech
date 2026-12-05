@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -55,6 +56,8 @@ public class OrdemServicoRequest {
     @DecimalMin(value = "0.0", message = "Valor não pode ser negativo")
     private BigDecimal valor;
 
+    @Pattern(regexp = "ABERTA|EM_ANDAMENTO|AGUARDANDO_PECA|AGUARDANDO_APROVACAO|CONCLUIDA|CANCELADA",
+            message = "Status inválido")
     private String status;
 
     private Boolean whatsappConsentimento;

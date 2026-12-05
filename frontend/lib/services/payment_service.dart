@@ -8,6 +8,18 @@ class PaymentService {
 
   PaymentService({required String token}) : _api = ApiClient(token: token);
 
+  /// Extrai a lista de um payload que pode ser List (legado) ou Page (content).
+  static List<Map<String, dynamic>> _parseList(dynamic decoded) {
+    if (decoded is List) {
+      return decoded.cast<Map<String, dynamic>>();
+    }
+    if (decoded is Map && decoded['content'] is List) {
+      return (decoded['content'] as List).cast<Map<String, dynamic>>();
+    }
+    return [];
+  }
+
+
   // ========================
   // ASSINATURAS
   // ========================
@@ -90,13 +102,16 @@ class PaymentService {
   // PAGAMENTOS
   // ========================
 
-  /// Lista todos os pagamentos.
-  Future<List<Map<String, dynamic>>> listarPagamentos() async {
-    final response = await _api.get('/api/pagamento');
+  /// Lista pagamentos (paginado no backend).
+  Future<List<Map<String, dynamic>>> listarPagamentos({int? page, int? size}) async {
+    final params = <String, String>{};
+    if (page != null) params['page'] = page.toString();
+    if (size != null) params['size'] = size.toString();
+    final response = await _api.get('/api/pagamento',
+        queryParams: params.isNotEmpty ? params : null);
 
     if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.cast<Map<String, dynamic>>();
+      return _parseList(jsonDecode(response.body));
     }
     throw Exception('Erro ao listar pagamentos');
   }

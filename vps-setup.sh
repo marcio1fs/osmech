@@ -73,7 +73,8 @@ echo "[6/7] Configurando certificados SSL..."
 mkdir -p /opt/osmech/nginx/ssl
 cp /etc/letsencrypt/live/$DOMAIN/fullchain.pem /opt/osmech/nginx/ssl/
 cp /etc/letsencrypt/live/$DOMAIN/privkey.pem  /opt/osmech/nginx/ssl/
-chmod 644 /opt/osmech/nginx/ssl/*.pem
+chmod 644 /opt/osmech/nginx/ssl/fullchain.pem
+chmod 600 /opt/osmech/nginx/ssl/privkey.pem
 
 # 7. Configurar renovação automática do SSL
 echo "[7/7] Configurando renovacao automatica do SSL..."

@@ -6,12 +6,25 @@ class MecanicoService {
 
   MecanicoService({required String token}) : _api = ApiClient(token: token);
 
-  Future<List<Map<String, dynamic>>> listar({bool ativosOnly = true}) async {
-    final response = await _api.get('/api/mecanicos', queryParams: {
-      'ativosOnly': ativosOnly.toString(),
-    });
+  /// Extrai a lista de um payload que pode ser List (legado) ou Page (content).
+  static List<Map<String, dynamic>> _parseList(dynamic decoded) {
+    if (decoded is List) {
+      return decoded.cast<Map<String, dynamic>>();
+    }
+    if (decoded is Map && decoded['content'] is List) {
+      return (decoded['content'] as List).cast<Map<String, dynamic>>();
+    }
+    return [];
+  }
+
+
+  Future<List<Map<String, dynamic>>> listar({bool ativosOnly = true, int? page, int? size}) async {
+    final params = <String, String>{'ativosOnly': ativosOnly.toString()};
+    if (page != null) params['page'] = page.toString();
+    if (size != null) params['size'] = size.toString();
+    final response = await _api.get('/api/mecanicos', queryParams: params);
     if (response.statusCode == 200) {
-      return List<Map<String, dynamic>>.from(jsonDecode(response.body));
+      return _parseList(jsonDecode(response.body));
     }
     final body = jsonDecode(response.body);
     throw Exception(body['error'] ?? 'Erro ao listar mecânicos');

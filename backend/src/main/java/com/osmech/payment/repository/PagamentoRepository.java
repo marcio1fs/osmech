@@ -2,6 +2,8 @@ package com.osmech.payment.repository;
 
 import com.osmech.payment.entity.Pagamento;
 import com.osmech.payment.entity.StatusPagamento;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,6 +22,10 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
 
     /** Lista pagamentos por usuario (mais recente primeiro) */
     List<Pagamento> findByUsuarioIdOrderByCriadoEmDesc(Long usuarioId);
+
+    Page<Pagamento> findByUsuarioIdOrderByCriadoEmDesc(Long usuarioId, Pageable pageable);
+
+    Page<Pagamento> findByUsuarioIdAndTipoOrderByCriadoEmDesc(Long usuarioId, String tipo, Pageable pageable);
 
     /** Lista pagamentos por tipo (ASSINATURA ou OS) */
     List<Pagamento> findByUsuarioIdAndTipoOrderByCriadoEmDesc(Long usuarioId, String tipo);

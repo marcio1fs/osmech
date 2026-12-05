@@ -5,6 +5,9 @@ import com.osmech.finance.service.FinanceiroService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -34,14 +37,15 @@ public class FinanceiroController {
         return ResponseEntity.ok(financeiroService.criarTransacao(auth.getName(), request));
     }
 
-    /** GET /api/finance/transaction - Listar transações (com filtros opcionais) */
+    /** GET /api/finance/transaction - Listar transações paginadas (filtros opcionais) */
     @GetMapping("/transaction")
-    public ResponseEntity<List<TransacaoResponse>> listarTransacoes(
+    public ResponseEntity<Page<TransacaoResponse>> listarTransacoes(
             Authentication auth,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
-            @RequestParam(required = false) String tipo) {
-        return ResponseEntity.ok(financeiroService.listarTransacoes(auth.getName(), dataInicio, dataFim, tipo));
+            @RequestParam(required = false) String tipo,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(financeiroService.listarTransacoes(auth.getName(), dataInicio, dataFim, tipo, pageable));
     }
 
     /** POST /api/finance/transaction/{id}/estorno - Estornar transação */

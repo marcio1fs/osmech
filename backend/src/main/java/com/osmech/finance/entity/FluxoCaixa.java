@@ -53,6 +53,11 @@ public class FluxoCaixa {
     @Builder.Default
     private BigDecimal saldoAcumulado = BigDecimal.ZERO;
 
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private Long version = 0L;
+
     @Column(name = "atualizado_em")
     @Builder.Default
     private LocalDateTime atualizadoEm = LocalDateTime.now();

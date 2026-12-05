@@ -29,7 +29,9 @@ public class EmailService {
     @Value("${spring.mail.username:noreply@osmech.com.br}")
     private String fromEmail;
 
-    @Value("${app.frontend.url:https://www.osmech.com.br}")
+    // Em produção o app Flutter fica em /app/ (nginx) — o link precisa incluir /app.
+    // Configure APP_FRONTEND_URL=https://www.osmech.com.br/app em produção.
+    @Value("${app.frontend.url:https://www.osmech.com.br/app}")
     private String frontendUrl;
 
     @Value("${notification.email.enabled:false}")

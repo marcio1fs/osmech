@@ -50,10 +50,21 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        boolean isDev = Arrays.asList(environment.getActiveProfiles()).contains("dev");
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .headers(headers -> headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'"))
+                .frameOptions(frame -> frame.sameOrigin())
+                .httpStrictTransportSecurity(hsts -> hsts
+                    .includeSubDomains(true)
+                    .maxAgeInSeconds(isDev ? 0 : 31536000))
+                .referrerPolicy(ref -> ref.policy(org.springframework.security.web.header.ReferrerPolicyHeaderWriter.Policy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                .addHeaderWriter((request, response) ->
+                    response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()"))
+            )
             .exceptionHandling(ex -> ex
                 // 401 para requests sem autenticação (token ausente/expirado)
                 .authenticationEntryPoint((request, response, authException) -> {
@@ -75,7 +86,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/uploads/logos/**", "/api/uploads/logos/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
-                .anyRequest().permitAll()
+                .anyRequest().authenticated()
             )
             .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

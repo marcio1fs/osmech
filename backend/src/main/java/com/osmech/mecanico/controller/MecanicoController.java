@@ -5,6 +5,9 @@ import com.osmech.mecanico.dto.MecanicoResponse;
 import com.osmech.mecanico.service.MecanicoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -25,9 +28,10 @@ public class MecanicoController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MecanicoResponse>> listar(Authentication auth,
-                                                         @RequestParam(defaultValue = "true") boolean ativosOnly) {
-        return ResponseEntity.ok(mecanicoService.listar(auth.getName(), ativosOnly));
+    public ResponseEntity<Page<MecanicoResponse>> listar(Authentication auth,
+                                                         @RequestParam(defaultValue = "true") boolean ativosOnly,
+                                                         @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(mecanicoService.listar(auth.getName(), ativosOnly, pageable));
     }
 
     @GetMapping("/{id}")

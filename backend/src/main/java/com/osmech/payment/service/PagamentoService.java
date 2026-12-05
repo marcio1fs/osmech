@@ -1,5 +1,6 @@
 package com.osmech.payment.service;
 
+import com.osmech.audit.AuditService;
 import com.osmech.config.ResourceNotFoundException;
 import com.osmech.payment.dto.PagamentoRequest;
 import com.osmech.payment.dto.PagamentoResponse;
@@ -14,6 +15,8 @@ import com.osmech.user.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +39,7 @@ public class PagamentoService {
     private final PagamentoRepository pagamentoRepository;
     private final AssinaturaRepository assinaturaRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AuditService auditService;
 
     /**
      * Registra um novo pagamento.
@@ -56,6 +60,8 @@ public class PagamentoService {
                 .build();
 
         pagamento = pagamentoRepository.save(pagamento);
+        auditService.registrarPagamentoCriado(pagamento.getId(), emailUsuario,
+                String.valueOf(request.getTipo()), String.valueOf(request.getValor()));
         log.info("Pagamento {} criado - tipo {} valor R${}", pagamento.getId(), request.getTipo(), request.getValor());
 
         return toResponse(pagamento);
@@ -86,6 +92,7 @@ public class PagamentoService {
         pagamento.setStatus(StatusPagamento.PAGO);
         pagamento.setPagoEm(LocalDateTime.now());
         pagamento = pagamentoRepository.save(pagamento);
+        auditService.registrarPagamentoConfirmado(pagamentoId, emailUsuario, String.valueOf(pagamento.getValor()));
 
         log.info("Pagamento {} confirmado", pagamentoId);
         return toResponse(pagamento);
@@ -110,13 +117,14 @@ public class PagamentoService {
 
         pagamento.setStatus(StatusPagamento.CANCELADO);
         pagamento = pagamentoRepository.save(pagamento);
+        auditService.registrarPagamentoCancelado(pagamentoId, emailUsuario);
 
         log.info("Pagamento {} cancelado", pagamentoId);
         return toResponse(pagamento);
     }
 
     /**
-     * Lista todos os pagamentos do usuário.
+     * Lista todos os pagamentos do usuário (legado — prefira a versão paginada).
      */
     @Transactional(readOnly = true)
     public List<PagamentoResponse> listar(String emailUsuario) {
@@ -128,7 +136,17 @@ public class PagamentoService {
     }
 
     /**
-     * Lista pagamentos por tipo (ASSINATURA ou OS).
+     * Lista pagamentos do usuário com paginação.
+     */
+    @Transactional(readOnly = true)
+    public Page<PagamentoResponse> listar(String emailUsuario, Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+        return pagamentoRepository.findByUsuarioIdOrderByCriadoEmDesc(usuario.getId(), pageable)
+                .map(this::toResponse);
+    }
+
+    /**
+     * Lista pagamentos por tipo (ASSINATURA ou OS) — legado.
      */
     @Transactional(readOnly = true)
     public List<PagamentoResponse> listarPorTipo(String emailUsuario, String tipo) {
@@ -137,6 +155,16 @@ public class PagamentoService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    /**
+     * Lista pagamentos por tipo com paginação.
+     */
+    @Transactional(readOnly = true)
+    public Page<PagamentoResponse> listarPorTipo(String emailUsuario, String tipo, Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+        return pagamentoRepository.findByUsuarioIdAndTipoOrderByCriadoEmDesc(usuario.getId(), tipo, pageable)
+                .map(this::toResponse);
     }
 
     /**

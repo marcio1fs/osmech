@@ -6,6 +6,9 @@ import com.osmech.payment.dto.ResumoFinanceiroResponse;
 import com.osmech.payment.service.PagamentoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -41,16 +44,21 @@ public class PagamentoController {
         return ResponseEntity.ok(pagamentoService.cancelar(auth.getName(), id));
     }
 
-    /** GET /api/pagamento - Listar todos os pagamentos */
+    /** GET /api/pagamento - Listar pagamentos paginados */
     @GetMapping
-    public ResponseEntity<List<PagamentoResponse>> listar(Authentication auth) {
-        return ResponseEntity.ok(pagamentoService.listar(auth.getName()));
+    public ResponseEntity<Page<PagamentoResponse>> listar(
+            Authentication auth,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(pagamentoService.listar(auth.getName(), pageable));
     }
 
-    /** GET /api/pagamento/tipo/{tipo} - Listar por tipo (ASSINATURA ou OS) */
+    /** GET /api/pagamento/tipo/{tipo} - Listar por tipo paginado (ASSINATURA ou OS) */
     @GetMapping("/tipo/{tipo}")
-    public ResponseEntity<List<PagamentoResponse>> listarPorTipo(Authentication auth, @PathVariable String tipo) {
-        return ResponseEntity.ok(pagamentoService.listarPorTipo(auth.getName(), tipo.toUpperCase()));
+    public ResponseEntity<Page<PagamentoResponse>> listarPorTipo(
+            Authentication auth,
+            @PathVariable String tipo,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(pagamentoService.listarPorTipo(auth.getName(), tipo.toUpperCase(), pageable));
     }
 
     /** GET /api/pagamento/{id} - Buscar pagamento por ID */

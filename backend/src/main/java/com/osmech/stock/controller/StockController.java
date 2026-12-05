@@ -4,6 +4,9 @@ import com.osmech.stock.dto.*;
 import com.osmech.stock.service.StockService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -33,12 +36,13 @@ public class StockController {
         return ResponseEntity.ok(stockService.criarItem(auth.getName(), request));
     }
 
-    /** GET /api/stock - Listar itens (com filtros opcionais) */
+    /** GET /api/stock - Listar itens paginados (filtros opcionais) */
     @GetMapping
-    public ResponseEntity<List<StockItemResponse>> listarItens(Authentication auth,
+    public ResponseEntity<Page<StockItemResponse>> listarItens(Authentication auth,
                                                                  @RequestParam(required = false) String categoria,
-                                                                 @RequestParam(required = false) String busca) {
-        return ResponseEntity.ok(stockService.listarItens(auth.getName(), categoria, busca));
+                                                                 @RequestParam(required = false) String busca,
+                                                                 @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(stockService.listarItens(auth.getName(), categoria, busca, pageable));
     }
 
     /** GET /api/stock/{id} - Buscar item por ID */
@@ -72,10 +76,12 @@ public class StockController {
         return ResponseEntity.ok(stockService.registrarMovimentacaoManual(auth.getName(), request));
     }
 
-    /** GET /api/stock/movements - Listar todas as movimentações */
+    /** GET /api/stock/movements - Listar movimentações paginadas */
     @GetMapping("/movements")
-    public ResponseEntity<List<StockMovementResponse>> listarMovimentacoes(Authentication auth) {
-        return ResponseEntity.ok(stockService.listarTodasMovimentacoes(auth.getName()));
+    public ResponseEntity<Page<StockMovementResponse>> listarMovimentacoes(
+            Authentication auth,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(stockService.listarTodasMovimentacoes(auth.getName(), pageable));
     }
 
     /** GET /api/stock/{id}/movements - Movimentações de um item específico */

@@ -1,5 +1,6 @@
 package com.osmech.os.service;
 
+import com.osmech.audit.AuditService;
 import com.osmech.config.ResourceNotFoundException;
 import com.osmech.finance.dto.TransacaoRequest;
 import com.osmech.finance.dto.TransacaoResponse;
@@ -25,6 +26,8 @@ import com.osmech.stock.dto.StockMovementRequest;
 import com.osmech.user.entity.Usuario;
 import com.osmech.user.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -61,6 +64,7 @@ public class OrdemServicoService {
     private final StockService stockService;
     private final TransacaoFinanceiraRepository transacaoFinanceiraRepository;
     private final WhatsAppService whatsAppService;
+    private final AuditService auditService;
 
     /**
      * Cria uma nova Ordem de Serviço.
@@ -126,30 +130,43 @@ public class OrdemServicoService {
 
         // Recalcular valor total se tem serviços ou itens
         recalcularValorTotal(os, servicos, itens);
+        auditService.registrarOsCriada(os.getId(), emailUsuario);
 
         return toResponse(os, servicos, itens);
     }
 
     /**
-     * Lista todas as OS do usuário logado.
+     * Lista todas as OS do usuário logado (legado — prefira a versão paginada).
      */
     @Transactional(readOnly = true)
     public List<OrdemServicoResponse> listarPorUsuario(String emailUsuario) {
         Usuario usuario = getUsuario(emailUsuario);
         return osRepository.findByUsuarioIdOrderByCriadoEmDesc(usuario.getId())
                 .stream()
-                .map(os -> {
-                    try {
-                        List<ServicoOS> servicos = servicoOSRepository.findByOrdemServicoId(os.getId());
-                        List<ItemOS> itens = itemOSRepository.findByOrdemServicoId(os.getId());
-                        return toResponse(os, servicos, itens);
-                    } catch (Exception e) {
-                        log.warn("Falha ao carregar relacionamentos da OS #{} para o usuario {}. Retornando dados basicos. Motivo: {}",
-                                os.getId(), usuario.getId(), e.getMessage());
-                        return toResponse(os, List.of(), List.of());
-                    }
-                })
+                .map(os -> toResponseComRelacionamentos(os, usuario.getId()))
                 .toList();
+    }
+
+    /**
+     * Lista OS do usuário logado com paginação.
+     */
+    @Transactional(readOnly = true)
+    public Page<OrdemServicoResponse> listarPorUsuario(String emailUsuario, Pageable pageable) {
+        Usuario usuario = getUsuario(emailUsuario);
+        return osRepository.findByUsuarioIdOrderByCriadoEmDesc(usuario.getId(), pageable)
+                .map(os -> toResponseComRelacionamentos(os, usuario.getId()));
+    }
+
+    private OrdemServicoResponse toResponseComRelacionamentos(OrdemServico os, Long usuarioId) {
+        try {
+            List<ServicoOS> servicos = servicoOSRepository.findByOrdemServicoId(os.getId());
+            List<ItemOS> itens = itemOSRepository.findByOrdemServicoId(os.getId());
+            return toResponse(os, servicos, itens);
+        } catch (Exception e) {
+            log.warn("Falha ao carregar relacionamentos da OS #{} para o usuario {}. Retornando dados basicos. Motivo: {}",
+                    os.getId(), usuarioId, e.getMessage());
+            return toResponse(os, List.of(), List.of());
+        }
     }
 
     /**
@@ -385,6 +402,8 @@ public class OrdemServicoService {
             }
         }
 
+        auditService.registrarOsEncerrada(os.getId(), emailUsuario, metodoPagamento);
+
         return EncerrarOsResponse.builder()
                 .os(toResponse(os, servicos, itens))
                 .metodoPagamento(metodoPagamento)
@@ -422,6 +441,7 @@ public class OrdemServicoService {
         itemOSRepository.deleteByOrdemServicoId(osId);
 
         osRepository.delete(os);
+        auditService.registrarOsExcluida(osId, emailUsuario);
     }
 
     /**

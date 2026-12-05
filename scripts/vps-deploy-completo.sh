@@ -144,7 +144,8 @@ if [ ! -f "/opt/osmech/nginx/ssl/fullchain.pem" ]; then
   
   cp /etc/letsencrypt/live/osmech.com.br/fullchain.pem /opt/osmech/nginx/ssl/
   cp /etc/letsencrypt/live/osmech.com.br/privkey.pem   /opt/osmech/nginx/ssl/
-  chmod 644 /opt/osmech/nginx/ssl/*.pem
+  chmod 644 /opt/osmech/nginx/ssl/fullchain.pem
+  chmod 600 /opt/osmech/nginx/ssl/privkey.pem
   echo "  ✓ SSL gerado com sucesso"
 else
   echo "  ✓ Certificados SSL já existem"

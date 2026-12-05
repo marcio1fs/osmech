@@ -7,6 +7,18 @@ class FinanceService {
 
   FinanceService({required String token}) : _api = ApiClient(token: token);
 
+  /// Extrai a lista de um payload que pode ser List (legado) ou Page (content).
+  static List<Map<String, dynamic>> _parseList(dynamic decoded) {
+    if (decoded is List) {
+      return decoded.cast<Map<String, dynamic>>();
+    }
+    if (decoded is Map && decoded['content'] is List) {
+      return (decoded['content'] as List).cast<Map<String, dynamic>>();
+    }
+    return [];
+  }
+
+
   // ==========================================
   // TRANSAÇÕES
   // ==========================================
@@ -23,23 +35,26 @@ class FinanceService {
     throw Exception(body['error'] ?? 'Erro ao criar transação');
   }
 
-  /// Lista transações com filtros opcionais.
+  /// Lista transações com filtros opcionais e paginação.
   Future<List<Map<String, dynamic>>> listarTransacoes({
     String? dataInicio,
     String? dataFim,
     String? tipo,
+    int? page,
+    int? size,
   }) async {
     final params = <String, String>{};
     if (dataInicio != null) params['dataInicio'] = dataInicio;
     if (dataFim != null) params['dataFim'] = dataFim;
     if (tipo != null) params['tipo'] = tipo;
+    if (page != null) params['page'] = page.toString();
+    if (size != null) params['size'] = size.toString();
 
     final response = await _api.get('/api/finance/transaction',
         queryParams: params.isNotEmpty ? params : null);
 
     if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.cast<Map<String, dynamic>>();
+      return _parseList(jsonDecode(response.body));
     }
     final body = jsonDecode(response.body);
     throw Exception(body['error'] ?? 'Erro ao listar transações');
