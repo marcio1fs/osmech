@@ -40,6 +40,17 @@ jobs:
               | while IFS= read -r line; do
                   echo "::error title=maven::${line//$'\n'/ }"
                 done
+            if [ -d target/surefire-reports ]; then
+              for report in target/surefire-reports/*.txt; do
+                [ -f "$report" ] || continue
+                grep -q "FAILURE\|<<< ERROR" "$report" || continue
+                grep -E "Tests run:|<<<|AssertionFailedError|expected|Caused by|Exception" "$report" \
+                  | head -n 12 \
+                  | while IFS= read -r line; do
+                      echo "::error title=$(basename "$report" .txt)::${line}"
+                    done
+              done
+            fi
             echo "----- últimas 120 linhas -----"
             tail -n 120 maven.log
           fi
@@ -95,16 +106,15 @@ jobs:
             done
           fi
           if [ "$analyze_status" -ne 0 ]; then
-            echo "::error title=flutter analyze::falhou"
-            tail -n 25 analyze.log | while IFS= read -r line; do
-              echo "::error title=flutter analyze::${line}"
-            done
+            echo "::error title=flutter analyze::resumo: $(tail -n 1 analyze.log)"
+            grep -E " (error|warning) • " analyze.log | head -n 10 \
+              | while IFS= read -r line; do echo "::error title=flutter analyze::${line}"; done
+            echo "::error title=flutter analyze::infos: $(grep -c " info • " analyze.log || true)"
           fi
           if [ "$test_status" -ne 0 ]; then
-            echo "::error title=flutter test::falhou"
-            tail -n 30 test.log | while IFS= read -r line; do
-              echo "::error title=flutter test::${line}"
-            done
+            echo "::error title=flutter test::resumo: $(tail -n 1 test.log)"
+            grep -E "\[E\]|Test failed|Expected:|Actual:|which:" test.log | head -n 10 \
+              | while IFS= read -r line; do echo "::error title=flutter test::${line}"; done
           fi
           if [ "$pub_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
             exit 1

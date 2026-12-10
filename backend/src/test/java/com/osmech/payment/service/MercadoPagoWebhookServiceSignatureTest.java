@@ -29,7 +29,8 @@ class MercadoPagoWebhookServiceSignatureTest {
 
         Long paymentId = 123L;
         String requestId = "req-123";
-        String ts = "1700000000";
+        // A validação rejeita timestamps com mais de 5 minutos (anti-replay).
+        String ts = String.valueOf(System.currentTimeMillis() / 1000);
         String manifest = "id:" + paymentId + ";request-id:" + requestId + ";ts:" + ts + ";";
         String assinaturaValida = "ts=" + ts + ",v1=" + hmacSha256Hex(manifest, "segredo-teste");
 
