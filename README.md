@@ -116,6 +116,7 @@ tentar `http://127.0.0.1:8081`.
 Comece por:
 
 - `PRODUCTION_READINESS.md` — o que foi corrigido na auditoria e o checklist de go-live
+- `PURGE_HISTORY.md` — runbook para limpar segredos do histórico do Git (backup, reescrita, force-push, rollback)
 - `DEPLOY_CHECKLIST.md` — resumo operacional
 - `backend/.env.example`
 - `frontend/.env.example`

@@ -1,7 +1,9 @@
 param(
     [string]$ApiBase = "http://localhost:8081/api",
     [string]$Email = "admintest@test.com",
-    [string]$Senha = "admin12345",
+    # Senha do usuário de teste: SEMPRE por ambiente, nunca no código.
+    #   $env:OSMECH_TEST_PASSWORD = "..."
+    [string]$Senha = $env:OSMECH_TEST_PASSWORD,
     [string]$PlanoCodigo = "PRO",
     [int]$TimeoutSec = 180,
     [int]$PollSec = 5,
@@ -9,6 +11,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($Senha)) {
+    throw "Defina OSMECH_TEST_PASSWORD com a senha do usuário de teste (não hardcode credenciais no script)."
+}
 
 function Write-Step($msg) { Write-Host "`n--- $msg ---" -ForegroundColor Cyan }
 function Write-Pass($msg) { Write-Host "PASS: $msg" -ForegroundColor Green }

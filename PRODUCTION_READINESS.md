@@ -68,9 +68,13 @@ e valida o health. Depois, nos painéis:
 - [ ] SMTP → senha nova em `SPRING_MAIL_PASSWORD`.
 - [ ] IA → revogar e gerar nova `AI_OPENAI_API_KEY`.
 - [ ] Backup offsite → credencial nova do rclone/bucket.
+- [ ] **VPS** → trocar a senha do root e passar a entrar só por chave SSH
+      (`PasswordAuthentication no`). Essa senha ficou exposta em `check_logo.py`
+      (removida do código, mas presente no histórico).
 - [ ] GitHub → revogar tokens/chaves de deploy antigos.
-- [ ] Purgar o histórico do Git (`ROTATION_GUIDE.md` §6) — depois disso o job
-      `secrets-history` pode deixar de ser informativo.
+- [ ] Purgar o histórico do Git — runbook completo em **`PURGE_HISTORY.md`**
+      (script `scripts/prepare-history-purge.sh`). Depois disso o job
+      `secrets-history` deixa de ser informativo e o GitGuardian fica verde.
 
 > A purga do histórico reescreve commits e exige force-push coordenado. Faça
 > depois de rotacionar tudo; rotacionar antes é o que realmente fecha o risco.
@@ -224,7 +228,7 @@ docker exec osmech-postgres psql -U "$DB_USERNAME" -d oficina_db \
 | Sem refresh token | 8h + relogin | Avaliar refresh com rotação na próxima release |
 | Postgres sem TLS interno | Tráfego só na rede Docker, porta não publicada | Se houver requisito de compliance, habilitar TLS + `sslmode=verify-full` |
 | Sem APM/Sentry | Escopo | Uptime externo + alerta de logs/5xx |
-| Histórico do Git com chaves antigas | Requer force-push coordenado | Chaves rotacionadas tornam o histórico inútil para ataque |
+| Histórico do Git com chaves antigas | Requer force-push coordenado | Chaves rotacionadas tornam o histórico inútil para ataque; runbook pronto em `PURGE_HISTORY.md` (script que prepara e verifica, sem publicar) |
 | `npm audit` critica o Next 14 | A landing é **export estático** (`out/`) servido pelo nginx: não há Next server, image optimizer, middleware nem Server Actions em runtime, que é onde as CVEs exploram | Migrar para Next 15/16 (major, React 19) na próxima janela; `postcss`/`nanoid`/`source-map-js` já foram corrigidos via `overrides` |
 
 ## 9. Evidência de CI (executado em 10/12/2026, PR #8)
