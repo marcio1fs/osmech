@@ -1,23 +1,32 @@
 {
-    "name": "osmech",
-    "short_name": "osmech",
+    "name": "OSMech — Gestão de Oficina",
+    "short_name": "OSMech",
+    "description": "Ordens de serviço, clientes, estoque e financeiro da sua oficina.",
+    "lang": "pt-BR",
+    "dir": "ltr",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#F97316",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
+    "categories": [
+        "business",
+        "productivity"
+    ],
     "icons": [
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-maskable-192.png",

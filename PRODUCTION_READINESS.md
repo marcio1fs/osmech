@@ -227,7 +227,40 @@ docker exec osmech-postgres psql -U "$DB_USERNAME" -d oficina_db \
 | Histórico do Git com chaves antigas | Requer force-push coordenado | Chaves rotacionadas tornam o histórico inútil para ataque |
 | `npm audit` critica o Next 14 | A landing é **export estático** (`out/`) servido pelo nginx: não há Next server, image optimizer, middleware nem Server Actions em runtime, que é onde as CVEs exploram | Migrar para Next 15/16 (major, React 19) na próxima janela; `postcss`/`nanoid`/`source-map-js` já foram corrigidos via `overrides` |
 
-## 9. Rollback
+## 9. Evidência de CI (executado em 10/12/2026, PR #8)
+
+O ambiente de desenvolvimento não tinha JDK, Maven, Flutter nem Docker, então
+tudo foi validado no GitHub Actions. A primeira execução real encontrou
+problemas que já existiam no `main` e que nenhum teste local pegaria:
+
+| Achado | Situação | Correção |
+|--------|----------|----------|
+| `SecurityConfig` importava `org.springframework.security.web.header.ReferrerPolicyHeaderWriter` (pacote inexistente) e usava `Policy` em vez do enum `ReferrerPolicy` | **O backend não compilava no `main`** | import e enum corrigidos |
+| `MercadoPagoWebhookServiceSignatureTest` sem o novo `AuditService` | não compilava | mock adicionado |
+| Teste de assinatura usava `ts=1700000000` (2023) | falhava por anti-replay, não por HMAC | timestamp atual |
+| `MercadoPagoWebhookControllerTest` postava `/api/...` sem `.contextPath("/api")` | 404 no MockMvc | context-path explícito |
+| `flutter build web` quebrado | `image 4.11.0` chama `ZLibDecoder.decodeLazy` (inexistente no `archive 4.0.9`) | `pdf: 3.12.0` + `image: 4.8.0` (a combinação do `pubspec.lock`) |
+| `flutter analyze` com 2 avisos + 51 infos | build vermelho | avisos removidos; `--no-fatal-infos` (deprecação de `material.dart` é do próprio Flutter 3.47) |
+| gitleaks acusava `JWT_SECRET=` vazio (falso positivo do `generic-api-key`) | job vermelho | reordenação no `.env.prod.example` |
+
+Resultado: **backend (Maven + testes), imagem Docker com testes, Flutter
+(analyze + test + build web com `API_URL` embutida), landing (export), nginx
+(`nginx -t`), compose (`config`) e gitleaks da árvore atual passam.**
+
+Continuam vermelhos, por motivo conhecido:
+
+- **gitleaks histórico** (`continue-on-error`) e **GitGuardian**: as chaves
+  antigas ainda estão nos commits antigos. Só a purga do histórico (§4.1)
+  resolve — por isso a rotação é obrigatória.
+
+## 10. PWA do app
+
+`frontend/web/manifest.json` e `index.html` saíram do template do Flutter
+(nome "osmech", "A new Flutter project", azul padrão). Agora têm nome,
+descrição em pt-BR, `theme_color`/`background_color` da marca e ícones
+192/512 + maskable gerados a partir de `assets/logo.jpg`.
+
+## 11. Rollback
 
 ```bash
 # volta a imagem/container anterior
@@ -251,9 +284,10 @@ docker compose -f docker-compose.prod.yml start backend
 O `scripts/rotate-secrets.sh` cria `.env.prod.bak.<timestamp>` antes de mudar
 qualquer valor — use-o se precisar voltar atrás.
 
-## 10. Veredito
+## 12. Veredito
 
 - **Piloto interno (1 oficina):** pronto para tentar, **desde que** §4.1–§4.6
-  estejam completos. O código agora impede os erros silenciosos da auditoria.
+  estejam completos. O código agora impede os erros silenciosos da auditoria e
+  build/testes passam no CI (§9).
 - **Abrir para clientes pagantes:** ainda **não** — faltam RBAC por oficina,
   2FA para admin, monitoramento com alerta e purga do histórico do Git.
