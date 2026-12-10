@@ -1,5 +1,6 @@
 package com.osmech.payment.service;
 
+import com.osmech.audit.AuditService;
 import com.osmech.payment.repository.AssinaturaRepository;
 import com.osmech.payment.repository.MercadoPagoWebhookEventRepository;
 import com.osmech.payment.repository.PagamentoRepository;
@@ -74,6 +75,7 @@ class MercadoPagoWebhookServiceSignatureTest {
         AssinaturaRepository assinaturaRepository = mock(AssinaturaRepository.class);
         MercadoPagoWebhookEventRepository webhookEventRepository = mock(MercadoPagoWebhookEventRepository.class);
         UsuarioRepository usuarioRepository = mock(UsuarioRepository.class);
+        AuditService auditService = mock(AuditService.class);
         Environment environment = mock(Environment.class);
         
         // Return "dev" profile so @PostConstruct doesn't fail
@@ -84,6 +86,7 @@ class MercadoPagoWebhookServiceSignatureTest {
                 assinaturaRepository,
                 webhookEventRepository,
                 usuarioRepository,
+                auditService,
                 environment
         );
     }

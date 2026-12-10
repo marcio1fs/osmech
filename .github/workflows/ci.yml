@@ -85,7 +85,8 @@ jobs:
         run: |
           set +e
           flutter pub get > pub.log 2>&1; pub_status=$?
-          flutter analyze > analyze.log 2>&1; analyze_status=$?
+          # infos de deprecação do Flutter não devem quebrar o build (ver PRODUCTION_READINESS.md)
+          flutter analyze --no-fatal-infos > analyze.log 2>&1; analyze_status=$?
           flutter test > test.log 2>&1; test_status=$?
           if [ "$pub_status" -ne 0 ]; then
             echo "::error title=flutter pub get::falhou"
