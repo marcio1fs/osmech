@@ -33,13 +33,10 @@ jobs:
           mvn -B -ntp clean verify > maven.log 2>&1
           status=$?
           if [ "$status" -ne 0 ]; then
-            # Emite as linhas de erro como anotações (o log do runner não é
-            # acessível por todas as integrações; a anotação é).
-            grep -E "^\[ERROR\]|Tests run:.*Failures|BUILD FAILURE" maven.log \
-              | head -n 40 \
-              | while IFS= read -r line; do
-                  echo "::error title=maven::${line//$'\n'/ }"
-                done
+            # O log do runner não é acessível por todas as integrações;
+            # publicamos o resumo do Maven e as falhas como anotações.
+            grep -E "COMPILATION ERROR|BUILD FAILURE" maven.log | head -n 3 \
+              | while IFS= read -r line; do echo "::error title=maven::${line}"; done
             python3 scripts/ci/surefire-annotations.py target/surefire-reports
             echo "----- últimas 120 linhas -----"
             tail -n 120 maven.log
@@ -114,9 +111,20 @@ jobs:
 
       - name: Build web (garante API_URL embutida)
         run: |
+          set +e
           flutter build web --release --base-href /app/ \
-            --dart-define=API_URL=https://www.osmech.com.br
-          grep -qF "https://www.osmech.com.br" build/web/main.dart.js
+            --dart-define=API_URL=https://www.osmech.com.br > build.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            tail -n 12 build.log | while IFS= read -r line; do
+              echo "::error title=flutter build::${line}"
+            done
+            exit "$status"
+          fi
+          if ! grep -qF "https://www.osmech.com.br" build/web/main.dart.js; then
+            echo "::error title=flutter build::API_URL não encontrada em build/web/main.dart.js"
+            exit 1
+          fi
 
   landing:
     name: Landing (Next.js export)
