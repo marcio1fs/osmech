@@ -225,6 +225,7 @@ docker exec osmech-postgres psql -U "$DB_USERNAME" -d oficina_db \
 | Postgres sem TLS interno | Tráfego só na rede Docker, porta não publicada | Se houver requisito de compliance, habilitar TLS + `sslmode=verify-full` |
 | Sem APM/Sentry | Escopo | Uptime externo + alerta de logs/5xx |
 | Histórico do Git com chaves antigas | Requer force-push coordenado | Chaves rotacionadas tornam o histórico inútil para ataque |
+| `npm audit` critica o Next 14 | A landing é **export estático** (`out/`) servido pelo nginx: não há Next server, image optimizer, middleware nem Server Actions em runtime, que é onde as CVEs exploram | Migrar para Next 15/16 (major, React 19) na próxima janela; `postcss`/`nanoid`/`source-map-js` já foram corrigidos via `overrides` |
 
 ## 9. Rollback
 
