@@ -41,15 +41,24 @@ jobs:
                   echo "::error title=maven::${line//$'\n'/ }"
                 done
             if [ -d target/surefire-reports ]; then
-              for report in target/surefire-reports/*.txt; do
-                [ -f "$report" ] || continue
-                grep -q "FAILURE\|<<< ERROR" "$report" || continue
-                grep -E "Tests run:|<<<|AssertionFailedError|expected|Caused by|Exception" "$report" \
-                  | head -n 12 \
-                  | while IFS= read -r line; do
-                      echo "::error title=$(basename "$report" .txt)::${line}"
-                    done
-              done
+              python3 - <<'REPORT'
+            import glob, xml.etree.ElementTree as ET
+            for path in glob.glob("target/surefire-reports/*.xml"):
+                try:
+                    root = ET.parse(path).getroot()
+                except Exception:
+                    continue
+                for case in root.iter("testcase"):
+                    problem = case.find("failure")
+                    if problem is None:
+                        problem = case.find("error")
+                    if problem is None:
+                        continue
+                    message = (problem.get("message") or problem.get("type") or "falhou")
+                    message = " ".join(message.split())[:350]
+                    name = f"{case.get('classname','?')}.{case.get('name','?')}"
+                    print(f"::error title={name}::{message}")
+            REPORT
             fi
             echo "----- últimas 120 linhas -----"
             tail -n 120 maven.log
@@ -107,9 +116,11 @@ jobs:
           fi
           if [ "$analyze_status" -ne 0 ]; then
             echo "::error title=flutter analyze::resumo: $(tail -n 1 analyze.log)"
-            grep -E " (error|warning) • " analyze.log | head -n 10 \
+            echo "::error title=flutter analyze::erros: $(grep -c " error • " analyze.log || true) / avisos: $(grep -c " warning • " analyze.log || true) / infos: $(grep -c " info • " analyze.log || true)"
+            grep -E " (error|warning) • " analyze.log | head -n 8 \
               | while IFS= read -r line; do echo "::error title=flutter analyze::${line}"; done
-            echo "::error title=flutter analyze::infos: $(grep -c " info • " analyze.log || true)"
+            grep -vE " info • " analyze.log | grep -v "^$" | head -n 8 \
+              | while IFS= read -r line; do echo "::error title=flutter analyze::${line}"; done
           fi
           if [ "$test_status" -ne 0 ]; then
             echo "::error title=flutter test::resumo: $(tail -n 1 test.log)"
