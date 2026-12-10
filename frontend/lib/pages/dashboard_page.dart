@@ -221,7 +221,6 @@ class _DashboardPageState extends State<DashboardPage> with AuthErrorMixin {
     final esteMes          = _toInt(_stats?['esteMes']);
     final aguardandoPeca   = _toInt(_stats?['aguardandoPeca']);
     final aguardandoAprov  = _toInt(_stats?['aguardandoAprovacao']);
-    final canceladas       = _toInt(_stats?['canceladas']);
     final concluidasHoje   = _toInt(_stats?['concluidasHoje']);
     final taxa             = total > 0 ? (concluidas / total * 100) : 0.0;
 
