@@ -61,7 +61,7 @@ public class SecurityConfig {
                 .httpStrictTransportSecurity(hsts -> hsts
                     .includeSubDomains(true)
                     .maxAgeInSeconds(isDev ? 0 : 31536000))
-                .referrerPolicy(ref -> ref.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.Policy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                .referrerPolicy(ref -> ref.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .addHeaderWriter((request, response) ->
                     response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()"))
             )

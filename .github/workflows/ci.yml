@@ -88,18 +88,22 @@ jobs:
           flutter analyze > analyze.log 2>&1; analyze_status=$?
           flutter test > test.log 2>&1; test_status=$?
           if [ "$pub_status" -ne 0 ]; then
-            tail -n 40 pub.log
-            echo "::error title=flutter pub get::falhou (veja o final do log acima)"
+            echo "::error title=flutter pub get::falhou"
+            tail -n 25 pub.log | while IFS= read -r line; do
+              echo "::error title=flutter pub get::${line}"
+            done
           fi
           if [ "$analyze_status" -ne 0 ]; then
-            grep -E "error •|error:|- error" analyze.log | head -n 40 \
-              | while IFS= read -r line; do echo "::error title=flutter analyze::${line}"; done
-            tail -n 40 analyze.log
+            echo "::error title=flutter analyze::falhou"
+            tail -n 25 analyze.log | while IFS= read -r line; do
+              echo "::error title=flutter analyze::${line}"
+            done
           fi
           if [ "$test_status" -ne 0 ]; then
-            grep -E "\[E\]|Failed|Error|Expected|Actual" test.log | head -n 40 \
-              | while IFS= read -r line; do echo "::error title=flutter test::${line}"; done
-            tail -n 60 test.log
+            echo "::error title=flutter test::falhou"
+            tail -n 30 test.log | while IFS= read -r line; do
+              echo "::error title=flutter test::${line}"
+            done
           fi
           if [ "$pub_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
             exit 1
