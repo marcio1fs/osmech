@@ -32,24 +32,34 @@ de rotacionar, os segredos continuam válidos em qualquer cache externo.
 
 ## 2. Inventário conhecido (sem valores)
 
-Levantado nesta sessão. O clone usado aqui é **raso** (`--depth 1`), então a
-lista definitiva é a que o gitleaks produzir no clone espelho (§4).
+Duas fontes, ambas importantes:
+
+**(a) O que o gitleaks encontra no histórico completo** (job `Secrets (histórico)`
+do CI, `fetch-depth: 0`, execução de 10/12/2026 no PR #9):
+
+| Arquivo (versão antiga) | Regra | Observação |
+|-------------------------|-------|------------|
+| `SECURITY_VULNERABILITY_REPORT.md` (commit `c866f2f`) | `generic-api-key` | duas linhas com **valores reais** que o próprio relatório da auditoria citou antes de serem redigidos |
+| `.env.prod.example` (commit `3383901`) | `generic-api-key` | falso positivo: `JWT_SECRET=` vazio; corrigido depois, mas ficou no commit |
+
+Nenhum achado em arquivo `.env` — o `.env` de produção **não** está no histórico
+deste repositório (o que existe são valores citados em documentação). Ainda
+assim, rotacione tudo que já foi usado nesses ambientes.
+
+**(b) O que o gitleaks *não* pega** (senhas curtas/óbvias) e está no histórico:
 
 | Onde | O que era | Situação no código atual |
 |------|-----------|--------------------------|
-| `check_logo.py` | Senha do **root do VPS** (SSH) e o IP do servidor | **Removido**: agora lê `OSMECH_VPS_HOST`/`OSMECH_VPS_USER`/`OSMECH_VPS_KEY`/`OSMECH_VPS_PASSWORD` do ambiente e recusa host key desconhecida por padrão |
-| `test_mp_pos_pagamento.ps1` | Senha do usuário admin usado no teste de POS | **Removido**: agora exige `OSMECH_TEST_PASSWORD` e aborta se estiver vazio |
+| `check_logo.py` | Senha do **root do VPS** (SSH) e o IP do servidor | **Removido**: lê `OSMECH_VPS_HOST`/`OSMECH_VPS_USER`/`OSMECH_VPS_KEY`/`OSMECH_VPS_PASSWORD` do ambiente e recusa host key desconhecida por padrão |
+| `test_mp_pos_pagamento.ps1` | Senha do usuário admin usado no teste de POS | **Removido**: exige `OSMECH_TEST_PASSWORD` e aborta se estiver vazio |
 | `test_api.ps1` | A mesma senha do admin, no corpo do login | **Removido**: lê `OSMECH_TEST_EMAIL`/`OSMECH_TEST_PASSWORD` e aborta se faltar |
-| `scripts/vault/seed-vault.ps1`, `devops/vault/docker-compose.vault.yml` | `dev-root-token` (token padrão do Vault **em modo dev**) | Mantido de propósito; é token de desenvolvimento, sem acesso a produção. Já está na allowlist do `.gitleaks.toml` |
-| `backend/.env.example` (versões antigas) | Possíveis valores reais de `DB_PASSWORD`, `JWT_SECRET`, `SPRING_MAIL_PASSWORD`, `ADMIN_INITIAL_PASSWORD`, `MERCADOPAGO_*`, `AI_OPENAI_API_KEY` antes de virarem placeholders | Hoje só placeholders; **confirmar no relatório do gitleaks** |
-| Qualquer outro achado | Regras do gitleaks (chaves, tokens, senhas) | Fonte da verdade: o relatório do §4 |
+| `scripts/vault/seed-vault.ps1`, `devops/vault/docker-compose.vault.yml` | `dev-root-token` (token padrão do Vault **em modo dev**) | Mantido de propósito; token de desenvolvimento, sem acesso a produção. Já na allowlist do `.gitleaks.toml` |
 
 > Esses itens estão em **todos** os commits anteriores a esta correção. A senha
 > do root do VPS é o achado mais grave: trate-a como comprometida e troque-a
-> **antes** de tudo. A senha `admin12345` dos scripts de teste é a mesma nos
-> dois arquivos — ao purgar, ela deve ser trocada nos dois.
-
----
+> **antes** de tudo. A senha dos scripts de teste é a mesma nos dois arquivos.
+> Como o gitleaks não as detecta, elas entram na purga por `--extra` (§5) e não
+> aparecem automaticamente no `replacements.txt`.
 
 ## 3. Pré-requisitos
 
@@ -66,6 +76,8 @@ lista definitiva é a que o gitleaks produzir no clone espelho (§4).
 - [ ] `git`, `python3` e `git-filter-repo` instalados
       (`pipx install git-filter-repo`) e `gitleaks` (v8.19+).
 - [ ] Faça isso na sua máquina ou no VPS — **não** no clone raso desta sessão.
+- [ ] Tenha em mãos os valores exatos de §2(b) (senha do root e do admin de
+      teste): eles vão em `--extra`, porque o gitleaks não os detecta.
 
 ---
 
@@ -105,9 +117,10 @@ O que olhar:
 - achados em `node_modules/`, `build/`, `.next/` (se algum dia foram
   commitados) podem ser ignorados na substituição (ruído).
 
-O gitleaks **não pega** senhas curtas e óbvias (ex.: `admin12345`, `oficina123`).
-Para essas, use `--extra` no script da §5 ou acrescente `literal:` no arquivo de
-substituições.
+O gitleaks **não pega** senhas curtas e óbvias (ex.: a senha do admin de teste e
+a do root do VPS). Para essas, use `--extra` no script da §5 (uma vez por valor)
+ou acrescente linhas `literal:` no arquivo de substituições. Confira o inventário
+da §2(b) antes de rodar.
 
 ---
 
@@ -122,8 +135,8 @@ bash scripts/prepare-history-purge.sh \
   --repo git@github.com:marcio1fs/osmech.git \
   --workdir ~/osmech-purge/trabalho \
   --report ~/osmech-purge/gitleaks-full.json \
-  --extra 'admin12345' \
-  --extra 'senha-curta-do-postgres'
+  --extra 'SENHA_CURTA_DO_ADMIN_DE_TESTE' \
+  --extra 'SENHA_DO_ROOT_DO_VPS'
 ```
 
 Saída esperada (resumo):
