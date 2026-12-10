@@ -99,17 +99,9 @@ set -a
 . /opt/osmech/.env.prod
 set +a
 
-MISSING=""
-for var in DB_USERNAME DB_PASSWORD JWT_SECRET CORS_ORIGINS MERCADOPAGO_ACCESS_TOKEN MERCADOPAGO_PUBLIC_KEY; do
-  if [ -z "${!var}" ]; then
-    MISSING="$MISSING $var"
-  fi
-done
-
-if [ -n "$MISSING" ]; then
-  echo "  ✗ ERRO: Variáveis obrigatórias ausentes:$MISSING"
-  exit 1
-fi
+# Validação completa (segredos, SMTP, admin, CORS, Mercado Pago).
+# Espelha o ProductionConfigValidator do backend: falha aqui em vez de no boot.
+bash /opt/osmech/scripts/check-production-env.sh /opt/osmech/.env.prod
 echo "  ✓ Variáveis de ambiente OK"
 
 # ─── 6. Gerar SSL se não existir ────────────────────────────
@@ -117,7 +109,11 @@ echo ""
 echo "[6/8] Verificando certificados SSL..."
 mkdir -p /opt/osmech/nginx/ssl
 
-if [ ! -f "/opt/osmech/nginx/ssl/fullchain.pem" ]; then
+if docker ps --format '{{.Names}}' | grep -qx 'traefik'; then
+  # Com Traefik + Let's Encrypt (ACME), NÃO gere certificado com certbot:
+  # a porta 80 está em uso e o Traefik já renova automaticamente.
+  echo "  ✓ Traefik ativo — certificados gerenciados via ACME (certbot ignorado)"
+elif [ ! -f "/opt/osmech/nginx/ssl/fullchain.pem" ]; then
   echo "  → Certificados SSL não encontrados. Gerando com Let's Encrypt..."
   
   # Para container nginx se estiver rodando (liberar porta 80)
@@ -158,16 +154,16 @@ echo "[7/8] Build estáticos..."
 # 7.1 Landing Page
 echo "  → Construindo Landing Page (Next.js)..."
 cd /opt/osmech/landing
-npm install --silent
+npm ci --silent
 npm run build
+test -f out/index.html || { echo "  ✗ ERRO: landing/out/index.html não foi gerado"; exit 1; }
 
-# 7.2 Flutter Web
+# 7.2 Flutter Web (script exige API_URL e valida o artefato)
 echo "  → Construindo Flutter Web..."
-cd /opt/osmech/frontend
-flutter pub get
-flutter build web --release --base-href /app/ --dart-define=API_URL=https://www.osmech.com.br
+cd /opt/osmech
+API_URL="${API_URL:-https://www.osmech.com.br}" bash scripts/build-frontend.sh "$API_URL"
 
-if [ ! -f "build/web/index.html" ]; then
+if [ ! -f "/opt/osmech/frontend/build/web/index.html" ]; then
   echo "  ✗ ERRO: Build Flutter falhou!"
   exit 1
 fi
@@ -210,6 +206,14 @@ for i in $(seq 1 18); do
   echo "    Aguardando... ($i/18)"
   sleep 10
 done
+
+# ─── Backup diário do Postgres ───────────────────────────────
+if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+  if [ -f /opt/osmech/scripts/install-backup-cron.sh ]; then
+    PROJECT_DIR=/opt/osmech bash /opt/osmech/scripts/install-backup-cron.sh || \
+      echo "  ⚠ Não foi possível instalar o cron de backup (rode manualmente)."
+  fi
+fi
 
 # ─── Configurar renovação SSL ────────────────────────────────
 cat > /etc/cron.d/certbot-osmech << 'EOF'

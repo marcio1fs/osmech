@@ -89,10 +89,21 @@ mvn clean package
 
 ### Frontend
 
+Use o script (ele recusa build sem URL pública e valida o bundle):
+
+```bash
+API_URL=https://www.osmech.com.br bash scripts/build-frontend.sh
+```
+
+Equivalente manual:
+
 ```powershell
 cd frontend
-flutter build web --release --dart-define=API_URL=https://SEU_BACKEND
+flutter build web --release --base-href /app/ --dart-define=API_URL=https://www.osmech.com.br
 ```
+
+Em release, um build sem `API_URL` **falha com erro explícito** em vez de
+tentar `http://127.0.0.1:8081`.
 
 ## Perfis de ambiente
 
@@ -102,9 +113,10 @@ flutter build web --release --dart-define=API_URL=https://SEU_BACKEND
 
 ## Deploy
 
-Use o checklist completo em:
+Comece por:
 
-- `DEPLOY_CHECKLIST.md`
+- `PRODUCTION_READINESS.md` — o que foi corrigido na auditoria e o checklist de go-live
+- `DEPLOY_CHECKLIST.md` — resumo operacional
 - `backend/.env.example`
 - `frontend/.env.example`
 
@@ -113,6 +125,17 @@ Ele inclui:
 - regras de seguranca
 - comandos de subida
 - validacoes pre-publicacao
+
+Scripts uteis (na raiz):
+
+```bash
+bash scripts/check-production-env.sh .env.prod   # pré-flight do env
+sudo bash scripts/rotate-secrets.sh              # rotação JWT/DB/admin
+sudo bash scripts/install-backup-cron.sh         # backup diário + logrotate
+bash scripts/backup-postgres.sh                  # backup manual
+bash scripts/test-restore.sh                     # teste de restore real
+bash scripts/smoke-test.sh                       # smoke pós-deploy
+```
 
 ## Observacoes
 

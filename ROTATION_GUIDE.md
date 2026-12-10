@@ -25,6 +25,10 @@ O segredo atual foi exposto. Gere um novo com pelo menos 256 bits (32 bytes):
 openssl rand -base64 64
 ```
 
+> **Atalho seguro:** `sudo bash scripts/rotate-secrets.sh` rotaciona
+> JWT_SECRET, a senha do Postgres e a senha do admin de uma vez, recria o
+> backend e valida o health (com backup automático do `.env.prod`).
+
 Atualize em `.env.prod` (e no Vault, se usar):
 
 ```bash
@@ -32,9 +36,12 @@ JWT_SECRET=<novo valor de 64 bytes>
 ```
 
 **Impacto:** todos os tokens JWT existentes ficam inválidos. Usuários precisam
-fazer login novamente. O `JwtUtil` já valida que o secret tem ≥32 bytes no
-startup e fará o app falhar se estiver ausente/curta — o que é o comportamento
-esperado (fail-safe).
+fazer login novamente. O `JwtUtil` valida que o secret tem ≥32 bytes no startup
+e falha se estiver ausente/curto (fail-safe).
+
+**Revogação por usuário:** além do secret global, cada JWT carrega `tv`
+(token_version). Trocar ou redefinir a senha incrementa a versão no banco e
+invalida na hora as sessões antigas daquele usuário (V13).
 
 ## 2. Mercado Pago
 
@@ -94,8 +101,15 @@ ADMIN_EMAIL=seu@email.com
 ADMIN_INITIAL_PASSWORD=<senha forte>
 ```
 
-No próximo startup, o `AdminInitializer` cria/atualiza o admin com essa senha
-(hasheado com BCrypt). **Redefina a senha do admin assim que possível.**
+O `AdminInitializer` cria o admin no primeiro boot e **não reescreve a senha a
+cada restart**. A senha só é alterada quando:
+
+- o usuário ainda não existe;
+- o hash no banco é um placeholder (V10/V12);
+- `ADMIN_FORCE_PASSWORD_RESET=true` (use uma vez, depois volte para `false`).
+
+A migration `V14` remove o registro legado `marciofs426@gmail.com` **apenas**
+se a senha dele ainda for o placeholder (nunca teve login utilizável).
 
 ## 6. Purga do histórico do Git (opcional, mas recomendado)
 
@@ -117,6 +131,13 @@ git push origin --force --tags
 > **Atenção:** a reescrita de histórico invalida links/commits anteriores e
 > exige que todos façam `git pull --rebase`. Faça em um momento de baixa atividade.
 > Se o repositório for público, considere notar a comunidade.
+
+## 6.1 Depois de rotacionar
+
+```bash
+bash scripts/smoke-test.sh
+bash scripts/test-restore.sh
+```
 
 ## 7. Verificação final
 

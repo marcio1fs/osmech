@@ -39,6 +39,8 @@ class MercadoPagoWebhookControllerTest {
                 .processarNotificacao(anyMap(), anyMap(), anyMap());
 
         mockMvc.perform(post("/api/mercadopago/webhook")
+                        // MockMvc não aplica server.servlet.context-path: informe-o na request.
+                        .contextPath("/api")
                         .queryParam("id", "123")
                         .queryParam("topic", "payment")
                         .header("x-signature", "ts=1,v1=invalid")
@@ -58,6 +60,8 @@ class MercadoPagoWebhookControllerTest {
                 .processarNotificacao(anyMap(), anyMap(), anyMap());
 
         mockMvc.perform(post("/api/mercadopago/webhook")
+                        // MockMvc não aplica server.servlet.context-path: informe-o na request.
+                        .contextPath("/api")
                         .queryParam("id", "123")
                         .queryParam("topic", "payment")
                         .header("x-signature", "ts=1,v1=valid")

@@ -118,6 +118,8 @@ public class UserService {
         }
 
         usuario.setSenha(passwordEncoder.encode(request.getNovaSenha()));
+        // Revoga as demais sessões: qualquer JWT emitido antes deixa de valer.
+        usuario.setTokenVersion(usuario.getTokenVersion() == null ? 1 : usuario.getTokenVersion() + 1);
         usuarioRepository.save(usuario);
         auditService.registrarSenhaAlterada(email);
         log.info("Senha alterada para usuário: {}", email);

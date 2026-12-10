@@ -39,7 +39,8 @@ public class EmailService {
 
     public void enviarEmailRecuperacaoSenha(String to, String token) {
         if (!emailEnabled || mailSender == null) {
-            log.warn("[EmailService] SMTP não configurado. Ignorando envio de recuperação para {}", to);
+            log.error("[EmailService] SMTP não configurado/desabilitado — e-mail de recuperação NÃO enviado para {}. "
+                    + "Em produção isso bloqueia a recuperação de senha.", to);
             return;
         }
 
@@ -57,7 +58,7 @@ public class EmailService {
 
     public void enviarEmailVerificacao(String to, String token) {
         if (!emailEnabled || mailSender == null) {
-            log.warn("[EmailService] SMTP não configurado. Ignorando envio de verificação para {}", to);
+            log.error("[EmailService] SMTP não configurado/desabilitado — e-mail de verificação NÃO enviado para {}.", to);
             return;
         }
 

@@ -2,6 +2,9 @@ server:
   port: ${PORT:8081}
   servlet:
     context-path: /api
+  # Em produção (application-prod.yml) isto vira "framework" para que o IP real
+  # do cliente chegue via X-Forwarded-* (Traefik + nginx). Em dev fica "none".
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
 spring:
   application:
@@ -36,6 +39,9 @@ spring:
     hibernate:
       ddl-auto: ${JPA_DDL_AUTO:validate}
     show-sql: false
+    # Mantido true por compatibilidade (há relações LAZY). Só desligue com
+    # cobertura de testes nas leituras que hoje dependem do OSIV.
+    open-in-view: ${JPA_OPEN_IN_VIEW:true}
     properties:
       hibernate:
         format_sql: false
@@ -47,17 +53,57 @@ spring:
   flyway:
     enabled: ${FLYWAY_ENABLED:false}
     locations: classpath:db/migration
-    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:true}
-    baseline-version: ${FLYWAY_BASELINE_VERSION:1}
+    # NUNCA deixar baseline ligado por padrão: em um banco já existente ele
+    # pula migrações silenciosamente. Para o primeiro deploy de um banco legado,
+    # ligue explicitamente uma única vez (ver PRODUCTION_READINESS.md).
+    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:false}
+    baseline-version: ${FLYWAY_BASELINE_VERSION:12}
+
+  # SMTP — em dev fica vazio (nenhum envio). Em prod é obrigatório e validado
+  # no startup por ProductionConfigValidator. Sem host definido, o Spring Boot
+  # não cria o JavaMailSender e o EmailService apenas registra aviso.
+  mail:
+    host: ${SPRING_MAIL_HOST:}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 # Configuracao JWT - Em producao, defina JWT_SECRET via variavel de ambiente!
 # IMPORTANTE: A variavel JWT_SECRET e obrigatoria. Sem ela, o app nao inicia.
 app:
   jwt:
     secret: ${JWT_SECRET}
-    expiration-ms: ${JWT_EXPIRATION:86400000}  # 24 horas
+    # 24h em dev; em prod o default cai para 8h (application-prod.yml).
+    expiration-ms: ${JWT_EXPIRATION:86400000}
   upload:
     logo-dir: ${UPLOAD_LOGO_DIR:uploads/logos}
+  frontend:
+    url: ${APP_FRONTEND_URL:http://localhost:8083}
+  security:
+    # Só confie em X-Real-IP/X-Forwarded-For quando houver proxy na frente
+    # (nginx sobrescreve X-Real-IP com o IP real). Em prod: true.
+    trust-proxy: ${TRUST_PROXY_HEADERS:false}
+  admin:
+    # Define a senha do admin via ADMIN_INITIAL_PASSWORD no próximo boot.
+    # Deixe "false" no dia a dia: true reescreve a senha a cada restart.
+    force-password-reset: ${ADMIN_FORCE_PASSWORD_RESET:false}
+  production:
+    # Valida segredos/URLs críticos no boot do perfil prod. Falha fechado.
+    strict-mode: ${PRODUCTION_STRICT_MODE:false}
+
+# Rate limit: memória (instância única) ou redis (múltiplas instâncias)
+rate-limit:
+  mode: ${RATE_LIMIT_MODE:memory}
 
 # Dev/local: não exigir configuração de envio de e-mail
 # (evita falha de startup quando JavaMailSender não está configurado)
@@ -65,18 +111,20 @@ notification:
   email:
     enabled: ${NOTIFICATION_EMAIL_ENABLED:false}
 
-
-# Actuator (health checks e metricas)
+# Actuator — expõe somente health/info por padrão (metrics fica em dev)
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: ${ACTUATOR_ENDPOINTS:health,info}
   endpoint:
     health:
       show-details: when-authorized
   health:
     redis:
+      enabled: false
+    # SMTP fora do ar não deve derrubar o container (health DOWN -> restart loop)
+    mail:
       enabled: false
 
 # CORS
@@ -120,8 +168,9 @@ mercadopago:
   notification-url: ${MERCADOPAGO_NOTIFICATION_URL:}
   webhook-secret: ${MERCADOPAGO_WEBHOOK_SECRET:}
 
+# Nível INFO por padrão: DEBUG só em dev (application-dev.yml / logback).
 logging:
   level:
-    com.osmech: DEBUG
-    com.osmech.mecanico: DEBUG
+    root: INFO
+    com.osmech: INFO
     com.osmech.payment.service: INFO

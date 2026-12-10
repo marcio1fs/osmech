@@ -28,6 +28,10 @@ certificatesResolvers:
       # Staging (teste - comentar quando funcionar)
       # caServer: https://acme-staging-v02.api.letsencrypt.org/directory
 
+# Endpoint interno /ping usado pelo HEALTHCHECK do container.
+# Não é publicado em 80/443 (fica em :8080 dentro da rede Docker).
+ping: {}
+
 api:
   # Dashboard desabilitado em produção (sem autenticação expõe topologia).
   # Habilite apenas em rede interna com BasicAuth.
@@ -36,12 +40,12 @@ api:
 
 providers:
   docker:
-    endpoint: unix:///var/run/docker.sock
+    # O endpoint real vem de TRAEFIK_PROVIDERS_DOCKER_ENDPOINT
+    # (tcp://socket-proxy:2375) no docker-compose.traefik.yml.
+    # O socket do host NÃO é montado no container do Traefik.
+    endpoint: "tcp://socket-proxy:2375"
     exposedByDefault: false
     network: traefik-proxy
-    watch: true
-  file:
-    filename: /traefik.yml
     watch: true
 
 log:

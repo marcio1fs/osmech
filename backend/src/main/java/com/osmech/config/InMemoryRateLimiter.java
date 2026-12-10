@@ -31,6 +31,7 @@ public class InMemoryRateLimiter extends RateLimitFilter {
 
     private final Map<String, RateLimitEntry> requestCounts = new ConcurrentHashMap<>();
     private final Map<String, RateLimitEntry> loginAttempts = new ConcurrentHashMap<>();
+    private final Map<String, RateLimitEntry> webhookCounts = new ConcurrentHashMap<>();
 
     @Override
     protected boolean checkLoginRateLimit(String clientIp, HttpServletResponse response) throws IOException {
@@ -58,6 +59,22 @@ public class InMemoryRateLimiter extends RateLimitFilter {
             return false;
         }
 
+        return true;
+    }
+
+    @Override
+    protected boolean checkWebhookRateLimit(String clientIp, HttpServletResponse response) throws IOException {
+        long currentMinute = System.currentTimeMillis() / 60000;
+        String key = "webhook:" + clientIp + ":" + currentMinute;
+
+        cleanupOldEntries(webhookCounts, REQUEST_ENTRY_EXPIRE_MILLIS);
+
+        RateLimitEntry counter = webhookCounts.computeIfAbsent(key, k -> new RateLimitEntry());
+        if (counter.incrementAndGet() > MAX_WEBHOOK_REQUESTS_PER_MINUTE) {
+            log.warn("Rate limit de webhook excedido: {}", clientIp);
+            sendTooManyRequests(response, "Muitas notificações. Tente novamente em 1 minuto.");
+            return false;
+        }
         return true;
     }
 
@@ -97,6 +114,7 @@ public class InMemoryRateLimiter extends RateLimitFilter {
     public void scheduledCleanup() {
         cleanupOldEntries(requestCounts, REQUEST_ENTRY_EXPIRE_MILLIS);
         cleanupOldEntries(loginAttempts, LOGIN_ENTRY_EXPIRE_MILLIS);
+        cleanupOldEntries(webhookCounts, REQUEST_ENTRY_EXPIRE_MILLIS);
         if (log.isDebugEnabled()) {
             log.debug("Rate limit cleanup executed. requestCounts={}, loginAttempts={}", 
                     requestCounts.size(), loginAttempts.size());

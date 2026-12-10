@@ -64,7 +64,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "  [ERRO] Falha no build Flutter no VPS." -ForegroundColor Red
     Write-Host "  Verifique o log acima e rode:" -ForegroundColor Yellow
-    Write-Host "    ssh root@${vpsHost} 'cd /opt/osmech/frontend && flutter build web --release'" -ForegroundColor White
+    Write-Host "    API_URL=https://www.osmech.com.br bash /opt/osmech/scripts/build-frontend.sh" -ForegroundColor White
     exit 1
 }
 

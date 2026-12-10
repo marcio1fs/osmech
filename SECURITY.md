@@ -38,7 +38,9 @@ Nossa resposta:
 
 ### Autenticação e Autorização
 - JWT com `secret` obrigatório (≥ 32 bytes) configurado via variável de ambiente.
-- Tokens expiram em 1 hora; refresh/revogação está na roadmap P2.
+- Tokens expiram em 8h em produção; revogação imediata por usuário via
+  `token_version` (claim `tv`) ao trocar/redefinir a senha.
+- Refresh token com rotação está na roadmap (sessões longas exigem relogin).
 - `anyRequest().authenticated()` + `@PreAuthorize("hasRole('ADMIN')")` em endpoints admin.
 - Multi-tenancy: todas as queries filtradas por `usuarioId` do token (anti-IDOR).
 - Login com hash SHA-256 de tentativas e mensagens anti-enumeração.
@@ -47,7 +49,9 @@ Nossa resposta:
 ### Transporte e Headers
 - TLS via Traefik/Nginx em produção.
 - Headers de segurança (HSTS, CSP, X-Content-Type-Options, X-Frame-Options,
-  Referrer-Policy, Permissions-Policy) no Spring, Nginx e Next.js.
+  Referrer-Policy, Permissions-Policy) no Spring e no Nginx
+  (`nginx/security-headers*.conf`). CSP separada para o app (estrita) e para a
+  landing (necessita `'unsafe-inline'` pela hidratação do Next).
 
 ### Pagamentos
 - Webhook do Mercado Pago com verificação HMAC + idempotência por `eventKey`.

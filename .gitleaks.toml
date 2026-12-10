@@ -1,0 +1,25 @@
+# Configuração do gitleaks (CI + uso local).
+# Mantém as regras padrão e apenas isola valores sabidamente falsos
+# (placeholders e o token de DEV do Vault) para evitar ruído.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholders, token de dev do Vault e artefatos de build"
+regexes = [
+  '''dev-root-token''',
+  '''PLACEHOLDER_HASH_A_SER_SOBRESCRITO_POR_ADMIN_INITIALIZER''',
+  '''--dart-define=API_URL=''',
+  '''dev-only-[A-Za-z0-9-]+''',
+  '''osmech-dev-[A-Za-z0-9-]+''',
+]
+paths = [
+  '''node_modules/''',
+  '''frontend/build/''',
+  '''frontend/.dart_tool/''',
+  '''landing/.next/''',
+  '''landing/out/''',
+  '''backend/target/''',
+  '''coverage/''',
+]

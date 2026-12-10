@@ -1103,7 +1103,4 @@ class _OsDetailPageState extends State<OsDetailPage> with AuthErrorMixin {
         return status;
     }
   }
-  void _retornarParaListaOs() {
-    Navigator.pop(context, {'refresh': true});
-  }
 }

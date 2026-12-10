@@ -25,7 +25,6 @@ frontend/ios/
 frontend/linux/
 frontend/macos/
 frontend/windows/
-frontend/test/
 frontend/.gitignore
 frontend/analysis_options.yaml
 
@@ -64,6 +63,12 @@ AI_OPENAI_API_KEY=*
 VAULT_TOKEN=*
 # Qualquer arquivo na raiz cujo nome contenha = (padrão de variável de ambiente)
 /*=*
+
+# === Backups / dumps (nunca versionar) ===
+*.sql.gz
+*.sql.gz.sha256
+backups/
+/var/backups/
 
 # === Logs de execução locais ===
 *-out.log

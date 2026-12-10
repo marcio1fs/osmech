@@ -1,5 +1,6 @@
 package com.osmech.payment.service;
 
+import com.osmech.audit.AuditService;
 import com.osmech.payment.repository.AssinaturaRepository;
 import com.osmech.payment.repository.MercadoPagoWebhookEventRepository;
 import com.osmech.payment.repository.PagamentoRepository;
@@ -28,7 +29,8 @@ class MercadoPagoWebhookServiceSignatureTest {
 
         Long paymentId = 123L;
         String requestId = "req-123";
-        String ts = "1700000000";
+        // A validação rejeita timestamps com mais de 5 minutos (anti-replay).
+        String ts = String.valueOf(System.currentTimeMillis() / 1000);
         String manifest = "id:" + paymentId + ";request-id:" + requestId + ";ts:" + ts + ";";
         String assinaturaValida = "ts=" + ts + ",v1=" + hmacSha256Hex(manifest, "segredo-teste");
 
@@ -74,6 +76,7 @@ class MercadoPagoWebhookServiceSignatureTest {
         AssinaturaRepository assinaturaRepository = mock(AssinaturaRepository.class);
         MercadoPagoWebhookEventRepository webhookEventRepository = mock(MercadoPagoWebhookEventRepository.class);
         UsuarioRepository usuarioRepository = mock(UsuarioRepository.class);
+        AuditService auditService = mock(AuditService.class);
         Environment environment = mock(Environment.class);
         
         // Return "dev" profile so @PostConstruct doesn't fail
@@ -84,6 +87,7 @@ class MercadoPagoWebhookServiceSignatureTest {
                 assinaturaRepository,
                 webhookEventRepository,
                 usuarioRepository,
+                auditService,
                 environment
         );
     }

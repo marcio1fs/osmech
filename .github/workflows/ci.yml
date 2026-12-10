@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend (Java 21 / Maven)
@@ -24,7 +28,41 @@ jobs:
           cache: maven
 
       - name: Build (compile + tests)
-        run: mvn -B clean verify
+        run: |
+          set +e
+          mvn -B -ntp clean verify > maven.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            # O log do runner não é acessível por todas as integrações;
+            # publicamos o resumo do Maven e as falhas como anotações.
+            grep -E "COMPILATION ERROR|BUILD FAILURE" maven.log | head -n 3 \
+              | while IFS= read -r line; do echo "::error title=maven::${line}"; done
+            python3 scripts/ci/surefire-annotations.py target/surefire-reports
+            echo "----- últimas 120 linhas -----"
+            tail -n 120 maven.log
+          fi
+          exit "$status"
+
+  docker-backend:
+    name: Backend (imagem Docker + testes no build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da imagem
+        run: |
+          set +e
+          docker build -t osmech-backend:ci ./backend > docker-build.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            grep -E "^\[ERROR\]|ERROR:|error:" docker-build.log \
+              | head -n 40 \
+              | while IFS= read -r line; do
+                  echo "::error title=docker-build::${line//$'\n'/ }"
+                done
+            echo "----- últimas 120 linhas -----"
+            tail -n 120 docker-build.log
+          fi
+          exit "$status"
 
   frontend:
     name: Frontend (Flutter Web)
@@ -39,15 +77,57 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Analyze + tests
         run: |
-          flutter pub get
-          flutter analyze
-          flutter test
+          set +e
+          flutter pub get > pub.log 2>&1; pub_status=$?
+          # infos de deprecação do Flutter não devem quebrar o build (ver PRODUCTION_READINESS.md)
+          flutter analyze --no-fatal-infos > analyze.log 2>&1; analyze_status=$?
+          flutter test > test.log 2>&1; test_status=$?
+          if [ "$pub_status" -ne 0 ]; then
+            echo "::error title=flutter pub get::falhou"
+            tail -n 25 pub.log | while IFS= read -r line; do
+              echo "::error title=flutter pub get::${line}"
+            done
+          fi
+          if [ "$analyze_status" -ne 0 ]; then
+            echo "::error title=flutter analyze::resumo: $(tail -n 1 analyze.log)"
+            echo "::error title=flutter analyze::erros: $(grep -c " error • " analyze.log || true) / avisos: $(grep -c " warning • " analyze.log || true) / infos: $(grep -c " info • " analyze.log || true)"
+            grep -E " (error|warning) • " analyze.log | head -n 8 \
+              | while IFS= read -r line; do echo "::error title=flutter analyze::${line}"; done
+            grep -vE " info • " analyze.log | grep -v "^$" | head -n 8 \
+              | while IFS= read -r line; do echo "::error title=flutter analyze::${line}"; done
+          fi
+          if [ "$test_status" -ne 0 ]; then
+            echo "::error title=flutter test::resumo: $(tail -n 1 test.log)"
+            grep -E "\[E\]|Test failed|Expected:|Actual:|which:" test.log | head -n 10 \
+              | while IFS= read -r line; do echo "::error title=flutter test::${line}"; done
+          fi
+          if [ "$pub_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Build web (garante API_URL embutida)
+        run: |
+          set +e
+          flutter build web --release --base-href /app/ \
+            --dart-define=API_URL=https://www.osmech.com.br > build.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            tail -n 12 build.log | while IFS= read -r line; do
+              echo "::error title=flutter build::${line}"
+            done
+            exit "$status"
+          fi
+          if ! grep -qF "https://www.osmech.com.br" build/web/main.dart.js; then
+            echo "::error title=flutter build::API_URL não encontrada em build/web/main.dart.js"
+            exit 1
+          fi
 
   landing:
-    name: Landing (Next.js)
+    name: Landing (Next.js export)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -63,3 +143,90 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Build (export estático -> out/)
+        run: |
+          npm run build
+          test -f out/index.html
+
+  compose:
+    name: Compose (validação de sintaxe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config
+        run: |
+          cp .env.prod.example .env.prod
+          docker compose --env-file .env.prod -f docker-compose.prod.yml config -q
+          rm -f .env.prod
+
+  nginx:
+    name: Nginx (config válida)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: nginx -t
+        run: |
+          docker run --rm --add-host backend:127.0.0.1 \
+            -v "$PWD/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
+            -v "$PWD/nginx/security-headers-landing.conf:/etc/nginx/security-headers-landing.conf:ro" \
+            nginx:alpine nginx -t
+
+  secrets:
+    name: Secrets (gitleaks — árvore atual)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+      - name: Conferir binário
+        run: |
+          if ! command -v gitleaks >/dev/null 2>&1; then
+            echo "::error title=gitleaks::binário não encontrado após a instalação"
+            exit 1
+          fi
+          gitleaks version
+
+      - name: Scan do working tree (bloqueante)
+        run: |
+          set +e
+          gitleaks detect --no-git --redact --verbose --exit-code 1 \
+            --report-format json --report-path gitleaks-report.json
+          status=$?
+          if [ -s gitleaks-report.json ]; then
+            python3 - <<'PY'
+          import json, sys
+          try:
+              findings = json.load(open("gitleaks-report.json")) or []
+          except Exception as exc:
+              print(f"::error title=gitleaks::relatório ilegível: {exc}")
+              findings = []
+          for f in findings[:20]:
+              path = (f.get("File") or "").lstrip("./")
+              line = f.get("StartLine") or 1
+              rule = f.get("RuleID") or "unknown"
+              print(f"::error file={path},line={line},title=gitleaks::{rule}: segredo detectado (valor redigido)")
+          print(f"::notice title=gitleaks::total de achados: {len(findings)}")
+          PY
+          fi
+          exit $status
+
+  secrets-history:
+    name: Secrets (histórico — informativo)
+    runs-on: ubuntu-latest
+    # O histórico ANTIGO ainda contém chaves reais expostas (auditoria 04/12).
+    # Este job é informativo até a purga do histórico (ROTATION_GUIDE.md §6).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instalar gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Scan do histórico completo
+        run: gitleaks detect --redact --verbose --exit-code 1

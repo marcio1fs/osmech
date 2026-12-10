@@ -20,7 +20,10 @@ flutter run -d chrome --web-port 8083 --dart-define=API_URL=http://localhost:808
 ```powershell
 cd frontend
 flutter pub get
-flutter build web --release --dart-define=API_URL=https://SEU_BACKEND
+# Na raiz do repositório (recomendado — valida a URL e o bundle):
+#   API_URL=https://www.osmech.com.br bash scripts/build-frontend.sh
+
+flutter build web --release --base-href /app/ --dart-define=API_URL=https://www.osmech.com.br
 ```
 
 Artefato gerado em:
