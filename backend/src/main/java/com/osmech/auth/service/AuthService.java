@@ -82,7 +82,7 @@ public class AuthService {
         }
 
         // Gera JWT para login automático (frontend espera token + plano)
-        String jwt = jwtUtil.generateToken(usuario.getEmail(), usuario.getRole());
+        String jwt = jwtUtil.generateToken(usuario.getEmail(), usuario.getRole(), usuario.getTokenVersion());
 
         return AuthResponse.builder()
                 .token(jwt)
@@ -113,7 +113,7 @@ public class AuthService {
 
         auditService.registrarLogin(email, true, null);
         // Gera token JWT
-        String token = jwtUtil.generateToken(usuario.getEmail(), usuario.getRole());
+        String token = jwtUtil.generateToken(usuario.getEmail(), usuario.getRole(), usuario.getTokenVersion());
 
         return AuthResponse.builder()
                 .token(token)
@@ -194,6 +194,8 @@ public class AuthService {
         usuario.setSenha(passwordEncoder.encode(newPassword));
         usuario.setResetPasswordToken(null);
         usuario.setResetPasswordTokenExpiry(null);
+        // Revoga todas as sessões emitidas antes da redefinição.
+        usuario.setTokenVersion(usuario.getTokenVersion() == null ? 1 : usuario.getTokenVersion() + 1);
         usuarioRepository.save(usuario);
         auditService.registrarSenhaRecuperada(usuario.getEmail());
         log.info("Senha redefinida para usuário: {}", usuario.getEmail());

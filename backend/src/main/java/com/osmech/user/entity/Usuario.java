@@ -100,6 +100,14 @@ public class Usuario {
     @Column(name = "reset_password_token_expiry")
     private LocalDateTime resetPasswordTokenExpiry;
 
+    /**
+     * Versão do token JWT (V13). Incrementada ao trocar/redefinir a senha
+     * para revogar imediatamente todas as sessões emitidas anteriormente.
+     */
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime criadoEm = LocalDateTime.now();

@@ -1,3 +1,24 @@
+# =============================================================================
+# OSMECH — stack de produção (Hostinger VPS)
+# Uso: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Endurecimento aplicado (auditoria 04/12):
+# - segredos SEM defaults (o backend falha fechado se .env.prod estiver incompleto)
+# - SMTP explícito, Flyway sem baseline automático
+# - limites de CPU/RAM, logs rotacionados, no-new-privileges
+# - Postgres sem porta publicada e sem acesso externo
+# =============================================================================
+
+# Nome de projeto fixo: evita que `down --remove-orphans` de outro compose
+# (ex.: a stack do Traefik) remova containers desta stack.
+name: osmech
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
 
   # ── Banco de dados ────────────────────────────────────────────────────────────
@@ -5,19 +26,43 @@ services:
     image: postgres:16-alpine
     container_name: osmech-postgres
     restart: unless-stopped
+    shm_size: "256mb"
     environment:
       POSTGRES_DB: oficina_db
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # Checksums detectam corrupção de disco (backup/restore confiável)
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "log_min_duration_statement=1000"
+      - "-c"
+      - "password_encryption=scram-sha-256"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - osmech-net
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d oficina_db"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          memory: 256M
 
   # ── Backend Spring Boot ───────────────────────────────────────────────────────
   backend:
@@ -38,24 +83,42 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-marciofs426@gmail.com}
+      # 8h (não 24h). Sessões podem ser revogadas via token_version.
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-28800000}
+      # Sem e-mail de produção, recuperação de senha não funciona:
+      # ProductionConfigValidator falha o boot se isto estiver desligado.
+      NOTIFICATION_EMAIL_ENABLED: ${NOTIFICATION_EMAIL_ENABLED:-true}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      # Admin: sem e-mail pessoal hardcoded. Obrigatório no .env.prod.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
-      CORS_ORIGINS: ${CORS_ORIGINS}
+      ADMIN_FORCE_PASSWORD_RESET: ${ADMIN_FORCE_PASSWORD_RESET:-false}
+      PRODUCTION_STRICT_MODE: ${PRODUCTION_STRICT_MODE:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL:-}
+      TRUST_PROXY_HEADERS: "true"
+      FORWARD_HEADERS_STRATEGY: framework
+      RATE_LIMIT_MODE: ${RATE_LIMIT_MODE:-memory}
+      ACTUATOR_ENDPOINTS: health,info
       FLYWAY_ENABLED: "true"
-      FLYWAY_BASELINE_ON_MIGRATE: "true"
-      FLYWAY_BASELINE_VERSION: "1"
-      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN}
-      MERCADOPAGO_PUBLIC_KEY: ${MERCADOPAGO_PUBLIC_KEY}
-      MERCADOPAGO_SUCCESS_URL: ${MERCADOPAGO_SUCCESS_URL}
-      MERCADOPAGO_PENDING_URL: ${MERCADOPAGO_PENDING_URL}
-      MERCADOPAGO_FAILURE_URL: ${MERCADOPAGO_FAILURE_URL}
-      MERCADOPAGO_NOTIFICATION_URL: ${MERCADOPAGO_NOTIFICATION_URL}
-      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET}
+      # NUNCA ligar por padrão: em banco já existente, pula migrações.
+      # Para o primeiro deploy sobre banco legado, ver PRODUCTION_READINESS.md.
+      FLYWAY_BASELINE_ON_MIGRATE: ${FLYWAY_BASELINE_ON_MIGRATE:-false}
+      FLYWAY_BASELINE_VERSION: ${FLYWAY_BASELINE_VERSION:-12}
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_PUBLIC_KEY: ${MERCADOPAGO_PUBLIC_KEY:-}
+      MERCADOPAGO_SUCCESS_URL: ${MERCADOPAGO_SUCCESS_URL:-}
+      MERCADOPAGO_PENDING_URL: ${MERCADOPAGO_PENDING_URL:-}
+      MERCADOPAGO_FAILURE_URL: ${MERCADOPAGO_FAILURE_URL:-}
+      MERCADOPAGO_NOTIFICATION_URL: ${MERCADOPAGO_NOTIFICATION_URL:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_PROVIDER: ${AI_PROVIDER:-gemini}
       AI_OPENAI_API_KEY: ${AI_OPENAI_API_KEY:-}
-      AI_OPENAI_MODEL: ${AI_OPENAI_MODEL:-gemini-1.5-flash}
+      AI_OPENAI_MODEL: ${AI_OPENAI_MODEL:-gemini-2.5-flash}
       AI_OPENAI_BASE_URL: ${AI_OPENAI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}
       WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
       WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-twilio}
@@ -68,12 +131,25 @@ services:
       - ./uploads:/app/uploads
     networks:
       - osmech-net
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/actuator/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 90s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          memory: 512M
+    stop_grace_period: 30s
 
   # ── Nginx — serve Flutter Web + proxy para backend ────────────────────────────
   nginx:
@@ -83,6 +159,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # Apenas Traefik publica portas. Nenhuma porta exposta diretamente.
     # ports:
     #   - "80:80"
     #   - "443:443"
@@ -112,11 +189,27 @@ services:
       - "traefik.http.middlewares.redirect-https.redirectscheme.permanent=true"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro
+      - ./nginx/security-headers-landing.conf:/etc/nginx/security-headers-landing.conf:ro
       - /var/www/osmech.com.br:/var/www/osmech.com.br:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro
     networks:
       - osmech-net
       - traefik-proxy
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/nginx-health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
 
 volumes:
   postgres_data:

@@ -36,12 +36,12 @@ api:
 
 providers:
   docker:
-    endpoint: unix:///var/run/docker.sock
+    # O endpoint real vem de TRAEFIK_PROVIDERS_DOCKER_ENDPOINT
+    # (tcp://socket-proxy:2375) no docker-compose.traefik.yml.
+    # O socket do host NÃO é montado no container do Traefik.
+    endpoint: "tcp://socket-proxy:2375"
     exposedByDefault: false
     network: traefik-proxy
-    watch: true
-  file:
-    filename: /traefik.yml
     watch: true
 
 log:

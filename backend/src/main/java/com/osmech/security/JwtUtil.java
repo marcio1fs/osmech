@@ -15,6 +15,8 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
+    private static final String TOKEN_VERSION_CLAIM = "tv";
+
     private final SecretKey key;
     private final long expirationMs;
 
@@ -32,15 +34,28 @@ public class JwtUtil {
     }
 
     /**
-     * Gera um token JWT para o usuário informado.
+     * Gera um token JWT para o usuário informado (compatibilidade).
      */
     public String generateToken(String email, String role) {
+        return generateToken(email, role, 0);
+    }
+
+    /**
+     * Gera um token JWT com a versão de token do usuário.
+     *
+     * O claim "tv" permite revogar todas as sessões de um usuário sem trocar o
+     * JWT_SECRET global: ao alterar/redefinir a senha, o token_version no banco
+     * é incrementado e tokens antigos passam a ser rejeitados pelo JwtAuthFilter.
+     */
+    public String generateToken(String email, String role, Integer tokenVersion) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
+        int version = tokenVersion == null ? 0 : tokenVersion;
 
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
+                .claim(TOKEN_VERSION_CLAIM, version)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
@@ -59,6 +74,14 @@ public class JwtUtil {
      */
     public String getRoleFromToken(String token) {
         return parseClaims(token).get("role", String.class);
+    }
+
+    /**
+     * Extrai a versão de token (claim "tv"); tokens antigos sem o claim valem 0.
+     */
+    public int getTokenVersionFromToken(String token) {
+        Integer version = parseClaims(token).get(TOKEN_VERSION_CLAIM, Integer.class);
+        return version == null ? 0 : version;
     }
 
     /**

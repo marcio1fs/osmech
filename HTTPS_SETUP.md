@@ -7,22 +7,21 @@
 3. **Configurado Let's Encrypt automático** com renovação de certificados
 4. **Adicionado redirecionamento HTTP → HTTPS** forçado
 5. **Criado arquivo de configuração traefik.yml** com todas as melhores práticas
+6. **Socket do Docker isolado**: o Traefik fala com `socket-proxy` (somente
+   leitura de containers/networks/events), não monta mais `/var/run/docker.sock`
 
 ## ⚙️ Antes de fazer Deploy
 
-### 1. Alterar o Email Let's Encrypt
+### 1. Definir o e-mail do Let's Encrypt
 
-Edite os arquivos:
+No `.env.prod` (a variável é lida pelo compose do Traefik):
 
-#### `traefik/traefik.yml`
-```yaml
-email: seu-email-real@osmech.com.br  # ← Colocar seu email aqui
+```bash
+ACME_EMAIL=contato@osmech.com.br
 ```
 
-#### `docker-compose.traefik.yml`
-```yaml
-TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: "seu-email-real@osmech.com.br"
-```
+O valor em `traefik/traefik.yml` é apenas fallback. **Não** edite valores
+diretamente no container em produção.
 
 ### 2. Garantir DNS Configurado
 
@@ -33,17 +32,29 @@ Os domínios precisam estar apontando para o IP da VPS:
 
 ## 🚀 Para fazer Deploy
 
-```powershell
-# No seu PC (Windows)
-.\deploy_traefik.ps1
+Na VPS (os scripts `.ps1` legados `deploy_traefik.ps1`/`update_traefik.ps1`
+**não devem ser usados** — eles montam o `docker.sock` de volta no Traefik):
+
+```bash
+# 1. rede externa e arquivo ACME (bind mount precisa existir como arquivo)
+docker network create traefik-proxy 2>/dev/null || true
+touch acme.json && chmod 600 acme.json
+
+# 2. migração única: o Traefik antigo pertencia ao projeto "osmech";
+#    a stack de edge agora é o projeto "osmech-edge".
+docker rm -f traefik 2>/dev/null || true
+docker rm -f osmech-socket-proxy 2>/dev/null || true
+
+# 3. sobe edge + app
+docker compose --env-file .env.prod -f docker-compose.traefik.yml up -d
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
-O script vai:
-1. ✅ Enviar todos os arquivos necessários
-2. ✅ Criar rede do Traefik
-3. ✅ Iniciar Traefik (port 80 e 443)
-4. ✅ Iniciar aplicação (nginx + backend)
-5. ✅ Pedir certificado SSL automaticamente ao Let's Encrypt
+O Traefik vai:
+1. ✅ Subir com `socket-proxy` (sem acesso direto ao socket)
+2. ✅ Pedir certificado SSL automaticamente ao Let's Encrypt
+3. ✅ Redirecionar HTTP → HTTPS
+4. ✅ Roteador para a aplicação (nginx + backend)
 
 ## 🔍 Verificar Status Após Deploy
 
@@ -60,14 +71,12 @@ docker compose -f docker-compose.prod.yml logs -f nginx
 docker compose -f docker-compose.prod.yml logs -f backend
 ```
 
-## 🎯 Acessar o Dashboard do Traefik
+## 🎯 Dashboard do Traefik
 
-Após deploy, você pode acessar:
-```
-https://traefik.osmech.com.br
-```
-
-(Configure HTTP Basic Auth para segurança adicional)
+**Desabilitado em produção** (`api.dashboard: false` e
+`TRAEFIK_API_DASHBOARD: "false"`). O dashboard sem autenticação expõe a
+topologia dos serviços. Se precisar dele temporariamente, habilite apenas em
+rede interna/VPN com BasicAuth — nunca no domínio público.
 
 ## 🔐 SSL Perfeito
 

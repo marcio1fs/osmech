@@ -103,7 +103,13 @@ public class SecurityConfig {
         if (isDev) {
             config.setAllowedOriginPatterns(Arrays.asList("http://localhost:*", "http://127.0.0.1:*"));
         } else {
-            config.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+            // Trim + remove vazios: "https://a, https://b" (com espaço) já
+            // quebrou CORS em produção no passado.
+            List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                    .map(String::trim)
+                    .filter(origin -> !origin.isEmpty())
+                    .toList();
+            config.setAllowedOrigins(origins);
         }
 
         config.setAllowCredentials(true);

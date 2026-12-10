@@ -92,6 +92,28 @@ public class RedisRateLimiter extends RateLimitFilter {
     }
 
     @Override
+    protected boolean checkWebhookRateLimit(String clientIp, HttpServletResponse response) throws IOException {
+        long currentMinute = System.currentTimeMillis() / 60000;
+        String key = "rate:webhook:" + clientIp + ":" + currentMinute;
+
+        try {
+            Long count = redisTemplate.opsForValue().increment(key);
+            if (count != null && count == 1) {
+                redisTemplate.expire(key, Duration.ofMinutes(1));
+            }
+            if (count != null && count > MAX_WEBHOOK_REQUESTS_PER_MINUTE) {
+                log.warn("Rate limit de webhook excedido: {}", clientIp);
+                sendTooManyRequests(response, "Muitas notificações. Tente novamente em 1 minuto.");
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            log.error("Erro ao verificar rate limit de webhook no Redis: {}", e.getMessage());
+            return true;
+        }
+    }
+
+    @Override
     protected boolean checkRateLimit(String clientIp, HttpServletResponse response) throws IOException {
         long currentMinute = System.currentTimeMillis() / 60000;
         String key = "rate:req:" + clientIp + ":" + currentMinute;

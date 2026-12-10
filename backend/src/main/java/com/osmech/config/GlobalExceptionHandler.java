@@ -1,12 +1,14 @@
 package com.osmech.config;
 
 import jakarta.validation.ConstraintViolationException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -18,8 +20,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,11 +31,16 @@ import java.util.Map;
  * Padroniza as respostas de erro da API com códigos HTTP corretos.
  */
 @RestControllerAdvice
+@RequiredArgsConstructor
 @Slf4j
 public class GlobalExceptionHandler {
 
-    @Value("${spring.profiles.active:}")
-    private String activeProfile;
+    private final Environment environment;
+
+    private boolean isDevProfile() {
+        String[] profiles = environment != null ? environment.getActiveProfiles() : new String[0];
+        return Arrays.stream(profiles).anyMatch(profile -> "dev".equalsIgnoreCase(profile));
+    }
 
     /**
      * Trata recurso não encontrado — 404.
@@ -70,6 +78,18 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Credenciais inválidas no login — 401.
+     * Sem este handler, BadCredentialsException cairia no catch-all de
+     * RuntimeException e viraria 500 (mascarando erro de senha como falha do
+     * servidor e confundindo o frontend).
+     */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<Map<String, String>> handleBadCredentials(BadCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "E-mail ou senha incorretos."));
+    }
+
+    /**
      * Trata erros de argumento inválido — 400.
      */
     @ExceptionHandler(IllegalArgumentException.class)
@@ -83,9 +103,15 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleIllegalState(IllegalStateException ex) {
-        log.warn("Estado inválido: {}", ex.getMessage());
+        // A mensagem de IllegalStateException costuma conter detalhes de
+        // configuração (host, credencial ausente, etc.). Em produção ela fica
+        // apenas no log; o cliente recebe uma mensagem genérica.
+        log.error("Estado inválido (detalhe não exposto ao cliente): {}", ex.getMessage());
+        String message = isDevProfile()
+                ? ex.getMessage()
+                : "Serviço temporariamente indisponível. Tente novamente em instantes.";
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", ex.getMessage()));
+                .body(Map.of("error", message));
     }
 
     /**
@@ -109,7 +135,7 @@ public class GlobalExceptionHandler {
         log.error("Erro de execução não esperado: ", ex);
         Map<String, Object> body = new HashMap<>();
         body.put("error", "Ocorreu um erro inesperado no servidor.");
-        if (activeProfile != null && activeProfile.contains("dev")) {
+        if (isDevProfile()) {
             body.put("detail", ex.getMessage());
             body.put("type", ex.getClass().getSimpleName());
         }
@@ -198,7 +224,7 @@ public class GlobalExceptionHandler {
         log.error("Erro interno não tratado: ", ex);
         Map<String, Object> body = new HashMap<>();
         body.put("error", "Erro interno do servidor");
-        if (activeProfile != null && activeProfile.contains("dev")) {
+        if (isDevProfile()) {
             body.put("detail", ex.getMessage());
             body.put("type", ex.getClass().getSimpleName());
         }

@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend (Java 21 / Maven)
@@ -26,6 +30,14 @@ jobs:
       - name: Build (compile + tests)
         run: mvn -B clean verify
 
+  docker-backend:
+    name: Backend (imagem Docker + testes no build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da imagem
+        run: docker build -t osmech-backend:ci ./backend
+
   frontend:
     name: Frontend (Flutter Web)
     runs-on: ubuntu-latest
@@ -39,6 +51,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Analyze + tests
         run: |
@@ -46,8 +59,14 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Build web (garante API_URL embutida)
+        run: |
+          flutter build web --release --base-href /app/ \
+            --dart-define=API_URL=https://www.osmech.com.br
+          grep -qF "https://www.osmech.com.br" build/web/main.dart.js
+
   landing:
-    name: Landing (Next.js)
+    name: Landing (Next.js export)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -63,3 +82,61 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Build (export estático -> out/)
+        run: |
+          npm run build
+          test -f out/index.html
+
+  compose:
+    name: Compose (validação de sintaxe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config
+        run: |
+          cp .env.prod.example .env.prod
+          docker compose --env-file .env.prod -f docker-compose.prod.yml config -q
+          rm -f .env.prod
+
+  nginx:
+    name: Nginx (config válida)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: nginx -t
+        run: |
+          docker run --rm --add-host backend:127.0.0.1 \
+            -v "$PWD/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
+            -v "$PWD/nginx/security-headers-landing.conf:/etc/nginx/security-headers-landing.conf:ro" \
+            nginx:alpine nginx -t
+
+  secrets:
+    name: Secrets (gitleaks — árvore atual)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+      - name: Scan do working tree (bloqueante)
+        run: gitleaks detect --no-git --redact --verbose --exit-code 1
+
+  secrets-history:
+    name: Secrets (histórico — informativo)
+    runs-on: ubuntu-latest
+    # O histórico ANTIGO ainda contém chaves reais expostas (auditoria 04/12).
+    # Este job é informativo até a purga do histórico (ROTATION_GUIDE.md §6).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instalar gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Scan do histórico completo
+        run: gitleaks detect --redact --verbose --exit-code 1
