@@ -130,6 +130,9 @@ cd landing && npm ci && npm run build && cd ..
 # Deploy completo
 ./deploy.sh
 # ou, do zero: bash scripts/vps-deploy-completo.sh
+
+# alternativa auditável pelo GitHub (aprovação humana + smoke test no runner):
+#   Actions > Deploy (produção) > Run workflow — veja DEPLOY_VIA_GITHUB.md
 ```
 
 - [ ] `frontend/build/web/main.dart.js` contém `https://www.osmech.com.br`.

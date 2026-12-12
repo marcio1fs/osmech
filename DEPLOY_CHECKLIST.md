@@ -5,6 +5,10 @@
 
 ## 0) Antes de tudo
 
+> Deploy pelo GitHub (manual, com aprovação e smoke test no runner):
+> `Actions > Deploy (produção) > Run workflow`. Setup em **`DEPLOY_VIA_GITHUB.md`**.
+> Diagnóstico somente-leitura no VPS: `bash scripts/vps-diagnose.sh`.
+
 - [ ] Chaves expostas no Git foram rotacionadas (`scripts/rotate-secrets.sh`
       + painéis do Mercado Pago/SMTP/IA).
 - [ ] `.env.prod` preenchido (sem placeholders) e `chmod 600`.
