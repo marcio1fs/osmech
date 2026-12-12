@@ -1,0 +1,114 @@
+name: Deploy (produção)
+
+# Deploy manual e auditável no VPS da Hostinger:
+#   Actions > Deploy (produção) > Run workflow > escolha o commit/tag.
+#
+# - só roda por workflow_dispatch (nunca em push/PR);
+# - o job usa o environment "production": configure reviewers obrigatórios e
+#   "Deployment branches: main" para exigir aprovação humana;
+# - a chave SSH fica em secrets e é apagada do runner no fim;
+# - o build acontece no VPS (Flutter/Node), igual ao deploy manual.
+#
+# Configuração completa: DEPLOY_VIA_GITHUB.md
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, tag ou branch a publicar (padrão: main)"
+        required: false
+        default: main
+        type: string
+      run_smoke:
+        description: "Rodar smoke test público depois do deploy"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy no VPS
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://www.osmech.com.br
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolver commit
+        id: target
+        env:
+          TARGET_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --prune --tags origin
+          sha="$(git rev-parse --verify "${TARGET_REF}^{commit}")"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "publicando ${TARGET_REF} -> ${sha}"
+
+      - name: Conferir secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error title=Secrets::falta o secret ${name} (veja DEPLOY_VIA_GITHUB.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configurar SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          if [ -n "${VPS_KNOWN_HOSTS:-}" ]; then
+            printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          else
+            echo "::warning title=SSH::secret VPS_KNOWN_HOSTS ausente; usando ssh-keyscan (menos seguro)"
+            ssh-keyscan -H "$VPS_HOST" >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          fi
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Deploy remoto
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          PROJECT_DIR: ${{ vars.VPS_PROJECT_DIR || '/opt/osmech' }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/deploy_key" \
+              -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+              "$VPS_USER@$VPS_HOST" \
+              "sudo -n bash -s -- '$TARGET_SHA' '$PROJECT_DIR'" \
+              < scripts/ci/remote-deploy.sh
+
+      - name: Smoke test (público)
+        if: ${{ inputs.run_smoke }}
+        env:
+          SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL || 'https://www.osmech.com.br' }}
+        run: bash scripts/smoke-test.sh
+
+      - name: Limpar chave do runner
+        if: always()
+        run: rm -f "$HOME/.ssh/deploy_key"

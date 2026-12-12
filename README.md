@@ -117,6 +117,7 @@ Comece por:
 
 - `PRODUCTION_READINESS.md` — o que foi corrigido na auditoria e o checklist de go-live
 - `PURGE_HISTORY.md` — runbook para limpar segredos do histórico do Git (backup, reescrita, force-push, rollback)
+- `DEPLOY_VIA_GITHUB.md` — deploy pelo GitHub Actions no VPS (SSH com chave de deploy, aprovação, smoke test, rollback)
 - `DEPLOY_CHECKLIST.md` — resumo operacional
 - `backend/.env.example`
 - `frontend/.env.example`

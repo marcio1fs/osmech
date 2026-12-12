@@ -216,9 +216,16 @@ if [ "${EUID:-$(id -u)}" -eq 0 ]; then
 fi
 
 # ─── Configurar renovação SSL ────────────────────────────────
-cat > /etc/cron.d/certbot-osmech << 'EOF'
+if docker ps --format '{{.Names}}' | grep -qx 'traefik'; then
+  # Com Traefik o certificado é ACME: um cron do certbot parando o nginx só
+  # criaria risco no dia 1º de cada mês.
+  rm -f /etc/cron.d/certbot-osmech
+  echo "  ✓ Traefik ativo — renovação via ACME (cron do certbot não é criado)"
+else
+  cat > /etc/cron.d/certbot-osmech << 'EOF'
 0 3 1 * * root certbot renew --quiet --pre-hook "docker stop osmech-nginx" --post-hook "cp /etc/letsencrypt/live/osmech.com.br/fullchain.pem /opt/osmech/nginx/ssl/ && cp /etc/letsencrypt/live/osmech.com.br/privkey.pem /opt/osmech/nginx/ssl/ && docker start osmech-nginx"
 EOF
+fi
 
 # ─── Status final ────────────────────────────────────────────
 echo ""
