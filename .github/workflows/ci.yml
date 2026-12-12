@@ -218,7 +218,7 @@ jobs:
     name: Secrets (histórico — informativo)
     runs-on: ubuntu-latest
     # O histórico ANTIGO ainda contém chaves reais expostas (auditoria 04/12).
-    # Este job é informativo até a purga do histórico (ROTATION_GUIDE.md §6).
+    # Este job é informativo até a purga do histórico (PURGE_HISTORY.md).
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -229,4 +229,15 @@ jobs:
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
             | sudo tar -xz -C /usr/local/bin gitleaks
       - name: Scan do histórico completo
-        run: gitleaks detect --redact --verbose --exit-code 1
+        run: |
+          set +e
+          gitleaks detect --redact --verbose --exit-code 1 \
+            --report-format json --report-path gitleaks-history.json
+          status=$?
+          # Anotações com regra/arquivo/commit (sem valor) — o log do runner
+          # não é acessível por todas as integrações.
+          if [ -s gitleaks-history.json ]; then
+            python3 scripts/ci/gitleaks-to-replacements.py \
+              --report gitleaks-history.json --summary || true
+          fi
+          exit "$status"

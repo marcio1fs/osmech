@@ -48,8 +48,15 @@ try {
 # 4. Login
 Write-Host ""
 Write-Host "--- 4. LOGIN ---"
+$testEmail = if ($env:OSMECH_TEST_EMAIL) { $env:OSMECH_TEST_EMAIL } else { "admintest@test.com" }
+$testPassword = $env:OSMECH_TEST_PASSWORD
+if ([string]::IsNullOrWhiteSpace($testPassword)) {
+    Write-Host "FAIL: defina OSMECH_TEST_PASSWORD (senha do usuario de teste) - credenciais nao ficam no codigo"
+    exit 2
+}
+$loginBody = @{ email = $testEmail; senha = $testPassword } | ConvertTo-Json -Compress
 try {
-    $loginResp = Invoke-RestMethod -Uri "http://localhost:8081/api/auth/login" -Method POST -Body '{"email":"admintest@test.com","senha":"admin12345"}' -ContentType "application/json" -TimeoutSec 30
+    $loginResp = Invoke-RestMethod -Uri "http://localhost:8081/api/auth/login" -Method POST -Body $loginBody -ContentType "application/json" -TimeoutSec 30
     $token = $loginResp.token
     Write-Host "PASS: Login OK (email: $($loginResp.email), role: $($loginResp.role))"
 } catch {

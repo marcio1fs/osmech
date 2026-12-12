@@ -111,26 +111,18 @@ cada restart**. A senha só é alterada quando:
 A migration `V14` remove o registro legado `marciofs426@gmail.com` **apenas**
 se a senha dele ainda for o placeholder (nunca teve login utilizável).
 
-## 6. Purga do histórico do Git (opcional, mas recomendado)
+## 6. Purga do histórico do Git (recomendado)
 
-Os valores reais ainda existem no histórico do Git. Para remover permanentemente:
+Os valores reais continuam nos commits antigos. O procedimento completo —
+backup, descoberta com gitleaks, reescrita com `git-filter-repo`, force-push
+coordenado, limpeza de `refs/pull`/caches/forks e rollback — está em
+**`PURGE_HISTORY.md`**.
 
-```bash
-# 1. Clone fresco do repositório
-git clone <url-do-repo> repo-limpo
-cd repo-limpo
+Atalho: `bash scripts/prepare-history-purge.sh --repo <url> --report <gitleaks.json>`
+prepara e verifica tudo **sem publicar**; o push é manual.
 
-# 2. Purgue os valores do histórico (install: pip install git-filter-repo)
-git filter-repo --replace-text <(echo "SENHA_REAL->REMOVIDO")
-
-# 3. Force-push (coordene com a equipe — reescrita de histórico)
-git push origin --force --all
-git push origin --force --tags
-```
-
-> **Atenção:** a reescrita de histórico invalida links/commits anteriores e
-> exige que todos façam `git pull --rebase`. Faça em um momento de baixa atividade.
-> Se o repositório for público, considere notar a comunidade.
+> Troque também a **senha do root do VPS** e passe a usar chave SSH — ela ficou
+> exposta em `check_logo.py` (já corrigido no código, mas presente no histórico).
 
 ## 6.1 Depois de rotacionar
 

@@ -95,3 +95,12 @@ backend/backend-start.out
 backend/backend-start.err
 *.tmp
 acme.json
+
+# === Artefatos da purga de histórico (contêm segredos em claro) ===
+replacements.txt
+gitleaks-full.json
+gitleaks-history.json
+*.bundle
+*.bundle.sha256
+__pycache__/
+*.pyc
